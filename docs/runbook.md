@@ -1,18 +1,24 @@
 # Runbook
 
-The external drive must be connected. Build once after pulling changes:
-
-```powershell
-dotnet build C:\code\grow-cam-desktop\GrowCam.sln -c Release
-```
+The external drive must be connected.
 
 ## Start the app
 
+Use the **Grow cam** shortcut, or run `publish\GrowCam.exe`. On a new data folder it creates the
+database; press **Y** to get photos.
+
+## Update after pulling changes
+
+Close the app, then:
+
 ```powershell
-C:\code\grow-cam-desktop\src\GrowCam.App\bin\Release\net10.0-windows\GrowCam.exe
+cd C:\code\grow-cam-desktop
+dotnet publish src/GrowCam.App -p:PublishProfile=desktop   # the app, as publish\GrowCam.exe
+dotnet build GrowCam.sln -c Release                        # also builds growcam
 ```
 
-On a new data folder it creates the database; press **Y** to get photos.
+The exe uses the .NET installed on the computer. The `growcam` command line is
+`src\GrowCam.Cli\bin\Release\net10.0\growcam.exe`.
 
 ## Get new photos
 

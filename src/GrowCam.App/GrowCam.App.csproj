@@ -17,4 +17,11 @@
     <ProjectReference Include="..\GrowCam.Core\GrowCam.Core.csproj" />
   </ItemGroup>
 
+  <!-- The image library ships 100 MB of native debug symbols that nobody running the app needs. -->
+  <Target Name="LeaveOutSymbolFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+
 </Project>
