@@ -36,10 +36,10 @@ database and lists the gaps. From the command line: `growcam sync --dry-run`, th
 Mouse wheel zooms, dragging pans, a double click switches between the whole photo and 100 %.
 Click a photo in the strip to compare side by side.
 
-## One program at a time
+## The earlier Python tools
 
-Do not label or sync with the earlier Python tools while the app or `growcam` is running, and the
-other way round. They share `dataset.db`.
+They are retired and kept in `grow-cam\pc\` for reference. They write the same `dataset.db`, so if one is
+ever run, close the app and `growcam` first.
 
 ## Focus and color
 
