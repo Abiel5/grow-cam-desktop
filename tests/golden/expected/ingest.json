@@ -1,0 +1,24 @@
+{
+ "first": {
+  "added": 13,
+  "updated": 0,
+  "bad": 4,
+  "problems": [
+   "big/2026-12-02/bad_missing.json: missing tent_id, ts, light_day, status",
+   "big/2026-12-02/bad_nophoto.json: photo file big/2026-12-02/bad_nophoto.jpg is missing",
+   "big/2026-12-02/bad_status.json: unknown status 'maybe'",
+   "big/2026-12-02/bad_syntax.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+  ]
+ },
+ "second": {
+  "added": 0,
+  "updated": 13,
+  "bad": 4,
+  "problems": [
+   "big/2026-12-02/bad_missing.json: missing tent_id, ts, light_day, status",
+   "big/2026-12-02/bad_nophoto.json: photo file big/2026-12-02/bad_nophoto.jpg is missing",
+   "big/2026-12-02/bad_status.json: unknown status 'maybe'",
+   "big/2026-12-02/bad_syntax.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+  ]
+ }
+}

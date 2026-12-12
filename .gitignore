@@ -1,0 +1,31 @@
+# .NET build output
+bin/
+obj/
+publish/
+TestResults/
+*.user
+.vs/
+
+# Real photos, datasets and caches are never committed
+*.jpg
+*.jpeg
+*.png
+*.db
+*.db-journal
+*.sqlite
+
+# Synthetic reference data and documentation images are
+!tests/golden/**
+!docs/images/**
+
+# Credentials
+*.env
+.env
+*.key
+*.pem
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

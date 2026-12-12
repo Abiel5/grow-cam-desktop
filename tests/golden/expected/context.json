@@ -1,0 +1,31 @@
+{
+ "day": "2026-12-02",
+ "sensors": [
+  {
+   "ts": 1796299200,
+   "ph": 6.0,
+   "ec": 900.0,
+   "water_temp_f": 68.5,
+   "air_temp_f": 75.0,
+   "air_humidity": null
+  }
+ ],
+ "doses": [
+  {
+   "ts": 1796299300.5,
+   "pump_id": "micro",
+   "volume_ml": 4.0,
+   "grow_stage": "veg",
+   "ph_before": null
+  }
+ ],
+ "events": [
+  {
+   "ts": 1796299400.0,
+   "type": "flip",
+   "tent_id": "big",
+   "data": "{}",
+   "note": null
+  }
+ ]
+}

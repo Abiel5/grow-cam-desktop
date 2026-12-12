@@ -1,0 +1,9 @@
+{
+ "queries": [
+  "SELECT name FROM sqlite_master WHERE type='table'",
+  "SELECT CAST(ts/1800 AS INTEGER)*1800 AS ts, ROUND(AVG(NULLIF(ph,-1)),2) AS ph, ROUND(AVG(NULLIF(ec,-1)),0) AS ec, ROUND(AVG(NULLIF(water_temp_f,-1)),1) AS water_temp_f, ROUND(AVG(NULLIF(air_temp_f,-1)),1) AS air_temp_f, ROUND(AVG(NULLIF(air_humidity,-1)),1) AS air_humidity FROM sensor_readings WHERE ts >= {t0} AND ts < {t1} GROUP BY 1 ORDER BY 1",
+  "SELECT ts, pump_id, volume_ml, grow_stage, ph_before FROM dosing_events WHERE ts >= {t0} AND ts < {t1} ORDER BY ts",
+  "SELECT ts, type, tent_id, data, note FROM events WHERE ts >= {t0_prev} AND ts < {t1} ORDER BY ts"
+ ],
+ "window_seconds": 86400
+}

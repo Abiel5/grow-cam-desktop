@@ -1,0 +1,72 @@
+[
+ {
+  "op": "label",
+  "photo_id": "big_d1_0",
+  "kind": "health",
+  "value": "healthy"
+ },
+ {
+  "op": "label",
+  "photo_id": "big_d1_1",
+  "kind": "health",
+  "value": "healthy"
+ },
+ {
+  "op": "label",
+  "photo_id": "big_d1_1",
+  "kind": "health",
+  "value": "stressed"
+ },
+ {
+  "op": "label",
+  "photo_id": "big_d1_1",
+  "kind": "stress_type",
+  "value": "nutrient"
+ },
+ {
+  "op": "label",
+  "photo_id": "big_d1_2",
+  "kind": "health",
+  "value": "unsure"
+ },
+ {
+  "op": "usable",
+  "photo_id": "big_d1_3",
+  "value": "bad"
+ },
+ {
+  "op": "label",
+  "photo_id": "big_d1_3",
+  "kind": "health",
+  "value": "stressed"
+ },
+ {
+  "op": "label",
+  "photo_id": "big_d2_0",
+  "kind": "old_damage",
+  "value": "yes"
+ },
+ {
+  "op": "label",
+  "photo_id": "big_d2_0",
+  "kind": "note",
+  "value": "tip burn, \"left\" side"
+ },
+ {
+  "op": "label",
+  "photo_id": "big_d4_0",
+  "kind": "health",
+  "value": "stressed"
+ },
+ {
+  "op": "usable",
+  "photo_id": "big_d4_1",
+  "value": "ok"
+ },
+ {
+  "op": "label",
+  "photo_id": "big_d4_1",
+  "kind": "health",
+  "value": "healthy"
+ }
+]

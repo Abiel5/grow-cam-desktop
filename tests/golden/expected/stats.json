@@ -1,0 +1,26 @@
+[
+ {
+  "light_day": "2026-12-02",
+  "photos": 5,
+  "failed": 0,
+  "bad": 1,
+  "labeled": 4,
+  "unlabeled": 1
+ },
+ {
+  "light_day": "2026-12-03",
+  "photos": 4,
+  "failed": 1,
+  "bad": 0,
+  "labeled": 0,
+  "unlabeled": 4
+ },
+ {
+  "light_day": "2026-12-05",
+  "photos": 3,
+  "failed": 0,
+  "bad": 0,
+  "labeled": 2,
+  "unlabeled": 1
+ }
+]

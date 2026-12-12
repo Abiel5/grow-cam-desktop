@@ -1,0 +1,1 @@
+made by pc/tools/make_golden.py on 2026-12-12 with Pillow 12.2.0

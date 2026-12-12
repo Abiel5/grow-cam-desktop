@@ -1,0 +1,230 @@
+{
+ "big_d1_0": {
+  "photo_id": "big_d1_0",
+  "tent_id": "big",
+  "ts": 1796263204.0,
+  "light_day": "2026-12-02",
+  "light_seen": 1,
+  "brightness": 110.0,
+  "usable": null,
+  "health": "healthy",
+  "stress_type": null,
+  "old_damage": false,
+  "note": null,
+  "compare": []
+ },
+ "big_d1_1": {
+  "photo_id": "big_d1_1",
+  "tent_id": "big",
+  "ts": 1796274004.0,
+  "light_day": "2026-12-02",
+  "light_seen": 1,
+  "brightness": 110.0,
+  "usable": null,
+  "health": "stressed",
+  "stress_type": "nutrient",
+  "old_damage": false,
+  "note": null,
+  "compare": []
+ },
+ "big_d1_2": {
+  "photo_id": "big_d1_2",
+  "tent_id": "big",
+  "ts": 1796284804.0,
+  "light_day": "2026-12-02",
+  "light_seen": 1,
+  "brightness": 110.0,
+  "usable": null,
+  "health": "unsure",
+  "stress_type": null,
+  "old_damage": false,
+  "note": null,
+  "compare": []
+ },
+ "big_d1_3": {
+  "photo_id": "big_d1_3",
+  "tent_id": "big",
+  "ts": 1796295604.0,
+  "light_day": "2026-12-02",
+  "light_seen": 1,
+  "brightness": 110.0,
+  "usable": "bad",
+  "health": "stressed",
+  "stress_type": null,
+  "old_damage": false,
+  "note": null,
+  "compare": []
+ },
+ "big_d1_4": {
+  "photo_id": "big_d1_4",
+  "tent_id": "big",
+  "ts": 1796306404.0,
+  "light_day": "2026-12-02",
+  "light_seen": 1,
+  "brightness": 110.0,
+  "usable": null,
+  "health": null,
+  "stress_type": null,
+  "old_damage": false,
+  "note": null,
+  "compare": []
+ },
+ "big_d2_0": {
+  "photo_id": "big_d2_0",
+  "tent_id": "big",
+  "ts": 1796349604.0,
+  "light_day": "2026-12-03",
+  "light_seen": 1,
+  "brightness": 110.0,
+  "usable": null,
+  "health": null,
+  "stress_type": null,
+  "old_damage": true,
+  "note": "tip burn, \"left\" side",
+  "compare": [
+   {
+    "days_back": 1,
+    "photo_id": "big_d1_0",
+    "light_day": "2026-12-02",
+    "ts": 1796263204.0
+   }
+  ]
+ },
+ "small_d2_0": {
+  "photo_id": "small_d2_0",
+  "tent_id": "small",
+  "ts": 1796349604.0,
+  "light_day": "2026-12-03",
+  "light_seen": 1,
+  "brightness": 110.0,
+  "usable": null,
+  "health": null,
+  "stress_type": null,
+  "old_damage": false,
+  "note": null,
+  "compare": []
+ },
+ "big_d2_1": {
+  "photo_id": "big_d2_1",
+  "tent_id": "big",
+  "ts": 1796364004.0,
+  "light_day": "2026-12-03",
+  "light_seen": 1,
+  "brightness": 110.0,
+  "usable": null,
+  "health": null,
+  "stress_type": null,
+  "old_damage": false,
+  "note": null,
+  "compare": [
+   {
+    "days_back": 1,
+    "photo_id": "big_d1_1",
+    "light_day": "2026-12-02",
+    "ts": 1796274004.0
+   }
+  ]
+ },
+ "big_d2_dark": {
+  "photo_id": "big_d2_dark",
+  "tent_id": "big",
+  "ts": 1796371204.0,
+  "light_day": "2026-12-03",
+  "light_seen": 0,
+  "brightness": 5.0,
+  "usable": null,
+  "health": null,
+  "stress_type": null,
+  "old_damage": false,
+  "note": null,
+  "compare": [
+   {
+    "days_back": 1,
+    "photo_id": "big_d1_2",
+    "light_day": "2026-12-02",
+    "ts": 1796284804.0
+   }
+  ]
+ },
+ "big_d4_0": {
+  "photo_id": "big_d4_0",
+  "tent_id": "big",
+  "ts": 1796522404.0,
+  "light_day": "2026-12-05",
+  "light_seen": 1,
+  "brightness": 110.0,
+  "usable": null,
+  "health": "stressed",
+  "stress_type": null,
+  "old_damage": false,
+  "note": null,
+  "compare": [
+   {
+    "days_back": 2,
+    "photo_id": "big_d2_0",
+    "light_day": "2026-12-03",
+    "ts": 1796349604.0
+   },
+   {
+    "days_back": 3,
+    "photo_id": "big_d1_0",
+    "light_day": "2026-12-02",
+    "ts": 1796263204.0
+   }
+  ]
+ },
+ "big_d4_1": {
+  "photo_id": "big_d4_1",
+  "tent_id": "big",
+  "ts": 1796533204.0,
+  "light_day": "2026-12-05",
+  "light_seen": 1,
+  "brightness": 110.0,
+  "usable": "ok",
+  "health": "healthy",
+  "stress_type": null,
+  "old_damage": false,
+  "note": null,
+  "compare": [
+   {
+    "days_back": 2,
+    "photo_id": "big_d2_1",
+    "light_day": "2026-12-03",
+    "ts": 1796364004.0
+   },
+   {
+    "days_back": 3,
+    "photo_id": "big_d1_1",
+    "light_day": "2026-12-02",
+    "ts": 1796274004.0
+   }
+  ]
+ },
+ "big_d4_2": {
+  "photo_id": "big_d4_2",
+  "tent_id": "big",
+  "ts": 1796544004.0,
+  "light_day": "2026-12-05",
+  "light_seen": 1,
+  "brightness": 110.0,
+  "usable": null,
+  "health": null,
+  "stress_type": null,
+  "old_damage": false,
+  "note": null,
+  "compare": [
+   {
+    "days_back": 2,
+    "photo_id": "big_d2_dark",
+    "light_day": "2026-12-03",
+    "ts": 1796371204.0
+   },
+   {
+    "days_back": 3,
+    "photo_id": "big_d1_2",
+    "light_day": "2026-12-02",
+    "ts": 1796284804.0
+   }
+  ]
+ }
+}

@@ -1,0 +1,133 @@
+{
+ "dry_run": {
+  "summary": {
+   "copied": 0,
+   "verified": 0,
+   "deleted": 0,
+   "skipped": 1,
+   "errors": [
+    "odd name.json: odd file name, left alone",
+    "big_evil.json: big_evil.json has an unusable tent_id or light_day; left on the Pi",
+    "big_mismatch.json: big_mismatch.json has photo_id 'big_other'; left on the Pi",
+    "big_nophoto.json: its photo is not on the Pi; left alone",
+    "big_syntax.json: big_syntax.json is not valid JSON (Expecting property name enclosed in double quotes: line 1 column 2 (char 1)); left on the Pi",
+    "big_lonely.jpg: photo without a record and not archived; left on the Pi"
+   ],
+   "would": [
+    "copy big_a.jpg to {root}/archive/big/2026-12-02",
+    "copy big_a.json to {root}/archive/big/2026-12-02",
+    "delete big_a.jpg, big_a.json from the Pi",
+    "copy big_b.jpg to {root}/archive/big/2026-12-03",
+    "copy big_b.json to {root}/archive/big/2026-12-03",
+    "delete big_b.jpg, big_b.json from the Pi",
+    "copy big_f.json to {root}/archive/big/2026-12-02",
+    "delete big_f.json from the Pi",
+    "copy big_same.json to {root}/archive/big/2026-12-02",
+    "delete big_same.jpg, big_same.json from the Pi",
+    "copy small_a.jpg to {root}/archive/small/2026-12-02",
+    "copy small_a.json to {root}/archive/small/2026-12-02",
+    "delete small_a.jpg, small_a.json from the Pi",
+    "delete big_left.jpg from the Pi (already archived)"
+   ],
+   "waiting": 5
+  },
+  "log": [
+   "  already archived: big_same.jpg"
+  ],
+  "deleted": [],
+  "outbox": [
+   "big_a.jpg",
+   "big_a.json",
+   "big_b.jpg",
+   "big_b.json",
+   "big_evil.json",
+   "big_f.json",
+   "big_left.jpg",
+   "big_lonely.jpg",
+   "big_mismatch.json",
+   "big_nophoto.json",
+   "big_same.jpg",
+   "big_same.json",
+   "big_syntax.json",
+   "big_x.jpg.part",
+   "big_y.json.tmp",
+   "odd name.json",
+   "small_a.jpg",
+   "small_a.json"
+  ],
+  "archive": [
+   "big/2026-12-02/big_left.jpg",
+   "big/2026-12-02/big_same.jpg",
+   "big/2026-12-02/stale.jpg.part"
+  ]
+ },
+ "real": {
+  "summary": {
+   "copied": 8,
+   "verified": 8,
+   "deleted": 6,
+   "skipped": 1,
+   "errors": [
+    "odd name.json: odd file name, left alone",
+    "big_evil.json: big_evil.json has an unusable tent_id or light_day; left on the Pi",
+    "big_mismatch.json: big_mismatch.json has photo_id 'big_other'; left on the Pi",
+    "big_nophoto.json: its photo is not on the Pi; left alone",
+    "big_syntax.json: big_syntax.json is not valid JSON (Expecting property name enclosed in double quotes: line 1 column 2 (char 1)); left on the Pi",
+    "big_lonely.jpg: photo without a record and not archived; left on the Pi"
+   ],
+   "would": [],
+   "waiting": 5
+  },
+  "log": [
+   "  copied and verified: big_a.jpg",
+   "  copied and verified: big_a.json",
+   "  deleted from the Pi: big_a",
+   "  copied and verified: big_b.jpg",
+   "  copied and verified: big_b.json",
+   "  deleted from the Pi: big_b",
+   "  copied and verified: big_f.json",
+   "  deleted from the Pi: big_f",
+   "  already archived: big_same.jpg",
+   "  copied and verified: big_same.json",
+   "  deleted from the Pi: big_same",
+   "  copied and verified: small_a.jpg",
+   "  copied and verified: small_a.json",
+   "  deleted from the Pi: small_a",
+   "  deleted leftover photo from the Pi: big_left.jpg"
+  ],
+  "deleted": [
+   "big_a.json",
+   "big_a.jpg",
+   "big_b.json",
+   "big_b.jpg",
+   "big_f.json",
+   "big_same.json",
+   "big_same.jpg",
+   "small_a.json",
+   "small_a.jpg",
+   "big_left.jpg"
+  ],
+  "outbox": [
+   "big_evil.json",
+   "big_lonely.jpg",
+   "big_mismatch.json",
+   "big_nophoto.json",
+   "big_syntax.json",
+   "big_x.jpg.part",
+   "big_y.json.tmp",
+   "odd name.json"
+  ],
+  "archive": [
+   "big/2026-12-02/big_a.jpg",
+   "big/2026-12-02/big_a.json",
+   "big/2026-12-02/big_f.json",
+   "big/2026-12-02/big_left.jpg",
+   "big/2026-12-02/big_same.jpg",
+   "big/2026-12-02/big_same.json",
+   "big/2026-12-03/big_b.jpg",
+   "big/2026-12-03/big_b.json",
+   "small/2026-12-02/small_a.jpg",
+   "small/2026-12-02/small_a.json"
+  ]
+ }
+}
