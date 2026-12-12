@@ -14,6 +14,15 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\GrowCam.Core.Tests\Support\*.cs" LinkBase="Support" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
   </ItemGroup>
 
   <ItemGroup>

@@ -63,7 +63,14 @@ public sealed class PhotoFiles
         {
             WriteReduced(source, (int)size, output);
         }
-        File.Move(part, cached, overwrite: true);
+        try
+        {
+            File.Move(part, cached, overwrite: true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException && File.Exists(cached))
+        {
+            File.Delete(part); // another load made it first and is reading it
+        }
         return cached;
     }
 

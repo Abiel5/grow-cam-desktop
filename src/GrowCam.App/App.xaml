@@ -1,9 +1,18 @@
 ﻿<Application x:Class="GrowCam.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:GrowCam.App"
-             StartupUri="MainWindow.xaml">
+             ThemeMode="Dark">
     <Application.Resources>
-         
+        <ResourceDictionary>
+            <SolidColorBrush x:Key="Back" Color="#14171A" />
+            <SolidColorBrush x:Key="Panel" Color="#1D2227" />
+            <SolidColorBrush x:Key="Line" Color="#2D353C" />
+            <SolidColorBrush x:Key="Chip" Color="#252C33" />
+            <SolidColorBrush x:Key="Text" Color="#E6EBEF" />
+            <SolidColorBrush x:Key="Dim" Color="#93A0AB" />
+            <SolidColorBrush x:Key="Healthy" Color="#5FBF72" />
+            <SolidColorBrush x:Key="Stressed" Color="#E5645A" />
+            <SolidColorBrush x:Key="Unsure" Color="#E3B341" />
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

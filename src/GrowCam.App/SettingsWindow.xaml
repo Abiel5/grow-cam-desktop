@@ -1,0 +1,23 @@
+<Window x:Class="GrowCam.App.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Settings" Width="620" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="18">
+        <TextBlock Text="Data folder, on the external drive" />
+        <DockPanel Margin="0,4,0,12">
+            <Button DockPanel.Dock="Right" Content="Browse..." Margin="8,0,0,0" Click="BrowseData" />
+            <TextBox Text="{Binding DataRoot, UpdateSourceTrigger=PropertyChanged}" />
+        </DockPanel>
+        <TextBlock Text="Labeling guide" />
+        <DockPanel Margin="0,4,0,12">
+            <Button DockPanel.Dock="Right" Content="Browse..." Margin="8,0,0,0" Click="BrowseGuide" />
+            <TextBox Text="{Binding GuidePath, UpdateSourceTrigger=PropertyChanged}" />
+        </DockPanel>
+        <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{StaticResource Stressed}" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Content="Save" IsDefault="True" Click="Save" MinWidth="80" />
+            <Button Content="Cancel" IsCancel="True" Margin="8,0,0,0" MinWidth="80" />
+        </StackPanel>
+    </StackPanel>
+</Window>

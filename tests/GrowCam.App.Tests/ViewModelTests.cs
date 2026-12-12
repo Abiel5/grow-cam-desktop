@@ -1,0 +1,530 @@
+using System.Windows.Input;
+using GrowCam.App.ViewModels;
+using GrowCam.Core.Context;
+using GrowCam.Core.Labeling;
+using GrowCam.Core.Settings;
+
+namespace GrowCam.Tests;
+
+public sealed class Answers : IDialogs
+{
+    public bool Answer { get; set; } = true;
+    public List<string> Asked { get; } = [];
+
+    public bool Confirm(string message)
+    {
+        Asked.Add(message);
+        return Answer;
+    }
+}
+
+public sealed class NoRows : IRemoteQuery
+{
+    public string Query(string sql) => "";
+}
+
+public abstract class ViewModelTestBase : IDisposable
+{
+    protected ViewModelTestBase()
+    {
+        Pi = new FolderRemote(Path.Combine(Data.Base, "pi-outbox"));
+        Services = new AppServices(() => Pi, () => new NoRows(), Dialogs, SystemDrive: null, action => action());
+    }
+
+    protected TempData Data { get; } = new(initialize: false);
+    protected FolderRemote Pi { get; }
+    protected Answers Dialogs { get; } = new();
+    protected AppServices Services { get; }
+
+    public void Dispose() => Data.Dispose();
+
+    protected void Add(string id, double hours = 0, string day = TempData.Day1, int lightSeen = 1) =>
+        Data.Add(id, lightDay: day, ts: TempData.BaseTs + hours * 3600, lightSeen: lightSeen, photo: Pictures.Jpeg());
+
+    /// <summary>Three photos of one day, already in the dataset, with the screen open.</summary>
+    protected MainViewModel Open(params string[] ids)
+    {
+        ids = ids.Length > 0 ? ids : ["a", "b", "c"];
+        for (var i = 0; i < ids.Length; i++)
+        {
+            Add(ids[i], i);
+        }
+        Core.Data.Dataset.Initialize(Data.Folder);
+        Core.Ingest.Ingester.Ingest(Data.Folder);
+        var model = new MainViewModel(Services, new AppSettings(Data.Root, Path.Combine(Data.Base, "guide.md")));
+        model.Open();
+        return model;
+    }
+
+    protected static void Press(MainViewModel model, params AppKey[] keys)
+    {
+        foreach (var key in keys)
+        {
+            model.HandleKey(key);
+        }
+    }
+
+    protected PhotoView Stored(string id) => new LabelingService(Data.Folder).Photo(id);
+}
+
+public sealed class LabelingScreenTests : ViewModelTestBase
+{
+    [Fact]
+    public void HealthyAndUnsureLabelAndAdvance()
+    {
+        var model = Open();
+        Assert.Equal(("a", "1 of 3", 3), (model.Current!.PhotoId, model.PositionText, model.Left));
+        Press(model, AppKey.Healthy);
+        Assert.Equal(("b", 2), (model.Current.PhotoId, model.Left));
+        Press(model, AppKey.Unsure);
+        Assert.Equal(("c", 1), (model.Current.PhotoId, model.Left));
+        Assert.Equal(("healthy", "unsure"), (Stored("a").Health, Stored("b").Health));
+        Assert.Equal("healthy", model.Photos[0].State);
+    }
+
+    [Fact]
+    public void StressedWaitsForATypeThenAdvances()
+    {
+        var model = Open();
+        Press(model, AppKey.Stressed);
+        Assert.Equal("a", model.Current!.PhotoId);
+        Assert.Contains("1 nutrient", model.Toast!.Text);
+        Press(model, AppKey.Type2);
+        Assert.Equal("b", model.Current.PhotoId);
+        Assert.Equal(("stressed", "light"), (Stored("a").Health, Stored("a").StressType));
+    }
+
+    [Fact]
+    public void ATypeWithoutStressedOrAfterMovingOnDoesNothing()
+    {
+        var model = Open();
+        Press(model, AppKey.Type1);
+        Press(model, AppKey.Stressed, AppKey.Next, AppKey.Type1);
+        Assert.Null(Stored("a").StressType);
+        Assert.Null(Stored("b").StressType);
+        Assert.Equal("b", model.Current!.PhotoId);
+    }
+
+    [Fact]
+    public void BadPhotoAdvancesAndCanBeTakenBack()
+    {
+        var model = Open();
+        Press(model, AppKey.Bad);
+        Assert.Equal(("b", 2), (model.Current!.PhotoId, model.Left));
+        Press(model, AppKey.Previous);
+        Assert.Contains(model.Chips, chip => chip.Text == "bad photo");
+        Press(model, AppKey.Bad); // a second press removes the mark and stays
+        Assert.Equal(("a", false, 3), (model.Current!.PhotoId, model.Current.IsBad, model.Left));
+    }
+
+    [Fact]
+    public void OldDamageTogglesAndANoteIsSaved()
+    {
+        var model = Open();
+        Press(model, AppKey.OldDamage);
+        Assert.True(Stored("a").OldDamage);
+        Press(model, AppKey.OldDamage);
+        Assert.False(Stored("a").OldDamage);
+
+        Press(model, AppKey.Note);
+        Assert.True(model.IsEditingNote);
+        model.NoteText = "  tip burn  ";
+        model.SaveNote();
+        Assert.False(model.IsEditingNote);
+        Assert.Equal("tip burn", Stored("a").Note);
+        Assert.Contains(model.Chips, chip => chip.Text == "note: tip burn");
+    }
+
+    [Fact]
+    public void AnEmptyNoteIsNotSavedAndEscapeCancels()
+    {
+        var model = Open();
+        Press(model, AppKey.Note);
+        model.SaveNote();
+        Assert.True(model.IsEditingNote);
+        Press(model, AppKey.Escape);
+        Assert.False(model.IsEditingNote);
+        Assert.Null(Stored("a").Note);
+    }
+
+    [Fact]
+    public void MovingStopsAtTheEnds()
+    {
+        var model = Open();
+        Press(model, AppKey.Previous);
+        Assert.Equal(0, model.Index);
+        Press(model, AppKey.Next, AppKey.Next, AppKey.Next);
+        Assert.Equal(2, model.Index);
+        Assert.Equal("last photo in this list", model.Toast!.Text);
+    }
+
+    [Fact]
+    public void UndoGoesBackToThePhotoItChanged()
+    {
+        var model = Open();
+        Press(model, AppKey.Healthy, AppKey.Healthy, AppKey.Undo);
+        Assert.Equal("b", model.Current!.PhotoId);
+        Assert.Null(Stored("b").Health);
+        Assert.Equal("undone", model.Toast!.Text);
+        Press(model, AppKey.Undo, AppKey.Undo);
+        Assert.Equal("nothing to undo", model.Toast!.Text);
+    }
+
+    [Fact]
+    public void LabelingTheDayNeedsAChosenLabelAndAConfirmation()
+    {
+        var model = Open();
+        Press(model, AppKey.LabelDay);
+        Assert.Contains("choose a label first", model.Toast!.Text);
+        Assert.Empty(Dialogs.Asked);
+
+        Press(model, AppKey.Healthy);
+        Dialogs.Answer = false;
+        Press(model, AppKey.LabelDay);
+        Assert.Contains("Label 2 unlabeled photo(s)", Assert.Single(Dialogs.Asked));
+        Assert.Null(Stored("b").Health);
+
+        Dialogs.Answer = true;
+        Press(model, AppKey.LabelDay);
+        Assert.Equal(("healthy", "healthy", 0), (Stored("b").Health, Stored("c").Health, model.Left));
+
+        Press(model, AppKey.Undo);
+        Assert.Null(Stored("c").Health);
+        Assert.Equal("healthy", Stored("a").Health);
+    }
+
+    [Fact]
+    public void FiltersAndDaysChooseTheList()
+    {
+        Add("dark", 30, TempData.Day2, lightSeen: 0);
+        var model = Open();
+        Press(model, AppKey.Healthy);
+
+        model.Filter = PhotoFilter.Everything;
+        Assert.Equal(4, model.Photos.Count);
+        model.Filter = PhotoFilter.LikelyDark;
+        Assert.Equal("dark", Assert.Single(model.Photos).PhotoId);
+        model.Filter = PhotoFilter.NeedsLabel;
+        model.SelectedDay = model.Days.Single(d => d.Day == TempData.Day2);
+        Assert.Equal(("dark", 1), (Assert.Single(model.Photos).PhotoId, model.Left));
+        Assert.Contains("(2 to label)", model.Days.Single(d => d.Day == TempData.Day1).Label);
+    }
+
+    [Fact]
+    public void TheChosenDaySurvivesLabeling()
+    {
+        var model = Open();
+        model.SelectedDay = model.Days.Single(d => d.Day == TempData.Day1);
+        Press(model, AppKey.Healthy);
+        Assert.Equal(TempData.Day1, model.SelectedDay!.Day);
+        Assert.Contains("(2 to label)", model.SelectedDay.Label);
+    }
+
+    [Fact]
+    public void TheGridOpensAPhoto()
+    {
+        var model = Open();
+        Press(model, AppKey.Grid);
+        model.GridColumns = 2;
+        Assert.Equal([2, 1], model.GridRows.Select(row => row.Length));
+        model.SelectCommand.Execute(model.Photos[2]);
+        Assert.False(model.IsGrid);
+        Assert.Equal("c", model.Current!.PhotoId);
+    }
+
+    [Fact]
+    public void ComparisonsAreOfferedAndEscapeClosesTheView()
+    {
+        Add("yesterday", -24, "2026-12-01");
+        var model = Open();
+        model.SelectedDay = model.Days.Single(d => d.Day == TempData.Day1);
+        var item = Assert.Single(model.Comparisons);
+        Assert.Equal(("1 day earlier", "yesterday"), (item.Label, item.Photo.PhotoId));
+        model.CompareCommand.Execute(item);
+        Assert.True(model.IsComparing);
+        Press(model, AppKey.Escape);
+        Assert.False(model.IsComparing);
+    }
+
+    [Fact]
+    public void PanelsToggleAndTheGuideIsRead()
+    {
+        File.WriteAllText(Path.Combine(Data.Base, "guide.md"), "# Guide\n\n- one `H`\n  more\n");
+        var model = Open();
+        Press(model, AppKey.Guide);
+        Assert.True(model.IsGuideOpen);
+        Assert.Equal([new GuideBlock(GuideKind.Title, "Guide"), new GuideBlock(GuideKind.Bullet, "one H more")],
+            model.GuideBlocks);
+        Press(model, AppKey.Context);
+        Assert.True(model.IsContextOpen);
+        Press(model, AppKey.Context);
+        Assert.False(model.IsPanelOpen);
+    }
+
+    [Fact]
+    public void AMissingGuideSaysWhereItLooked()
+    {
+        var model = Open();
+        Press(model, AppKey.Guide);
+        Assert.Contains("guide.md", Assert.Single(model.GuideBlocks).Text);
+    }
+
+    [Fact]
+    public void AnEmptyDatasetSaysHowToGetPhotos()
+    {
+        var model = new MainViewModel(Services, new AppSettings(Data.Root));
+        model.Open();
+        Assert.Null(model.Problem);
+        Assert.Contains("Press Y", model.EmptyText);
+        Press(model, AppKey.Healthy, AppKey.Next, AppKey.Bad, AppKey.LabelDay);
+        Assert.Null(model.Current);
+    }
+
+    [Fact]
+    public void AMissingDriveIsShownAndNothingIsCreated()
+    {
+        var gone = Path.Combine(Data.Base, "no-drive", "grow-cam");
+        var model = new MainViewModel(Services, new AppSettings(gone));
+        model.Open();
+        Assert.Contains("does not exist", model.Problem);
+        Press(model, AppKey.Healthy, AppKey.Sync);
+        Assert.False(model.IsSyncOpen);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(gone)));
+    }
+
+    [Fact]
+    public void TheSystemDriveIsRefused()
+    {
+        var drive = Path.GetPathRoot(Data.Root)!.TrimEnd('\\');
+        var model = new MainViewModel(Services with { SystemDrive = drive }, new AppSettings(Data.Root));
+        model.Open();
+        Assert.Contains("internal disk", model.Problem);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(Data.Root));
+    }
+}
+
+public sealed class SyncPanelTests : ViewModelTestBase
+{
+    [Fact]
+    public async Task ThePreviewChangesNothingThenTheSyncBringsThePhotos()
+    {
+        var model = Open();
+        Pi.AddPair("big_new", Pictures.Jpeg(), ts: TempData.BaseTs + 9 * 3600);
+
+        await model.Sync.CheckAsync();
+        Assert.True(model.Sync.CanSync);
+        Assert.StartsWith("1 photo record waiting", model.Sync.Status);
+        Assert.Equal(2, Pi.Names().Count);
+
+        await model.Sync.RunAsync();
+        Assert.StartsWith("Done. Copied 2", model.Sync.Status);
+        Assert.False(model.Sync.IsProblem);
+        Assert.False(model.Sync.CanSync);
+        Assert.Empty(Pi.Names());
+        Assert.Contains(model.Sync.Lines, l => l.Text.Contains("copied and verified: big_new.jpg"));
+        Assert.Contains(model.Sync.Lines, l => l.Text.StartsWith("Added 1 photo(s)"));
+        Assert.Contains(model.Sync.Lines, l => l.Text.StartsWith("Backup: "));
+        Assert.Equal(4, model.Photos.Count); // the list was read again
+    }
+
+    [Fact]
+    public async Task NothingWaiting()
+    {
+        var model = Open();
+        await model.Sync.CheckAsync();
+        Assert.False(model.Sync.CanSync);
+        Assert.Equal("Nothing is waiting on the camera Pi.", model.Sync.Status);
+    }
+
+    [Fact]
+    public async Task AConflictIsShownAndNothingIsDeleted()
+    {
+        var model = Open();
+        Pi.AddPair("a", "different"u8.ToArray());
+        await model.Sync.CheckAsync();
+        Assert.True(model.Sync.IsProblem);
+        Assert.Contains("different content", model.Sync.Status);
+        Assert.False(model.Sync.CanSync);
+        Assert.Equal(2, Pi.Names().Count);
+    }
+
+    [Fact]
+    public async Task AProblemOnThePiIsListed()
+    {
+        var model = Open();
+        Pi.Write("big_bad.json", "{nope");
+        await model.Sync.CheckAsync();
+        Assert.True(Assert.Single(model.Sync.Lines).IsProblem);
+    }
+
+    [Fact]
+    public async Task AnUnreachablePiIsAMessageNotACrash()
+    {
+        var services = Services with { Remote = () => throw new IOException("ssh not found") };
+        Core.Data.Dataset.Initialize(Data.Folder);
+        var model = new MainViewModel(services, new AppSettings(Data.Root));
+        model.Open();
+        await model.Sync.CheckAsync();
+        Assert.True(model.Sync.IsProblem);
+        Assert.Contains("ssh not found", model.Sync.Status);
+        Assert.False(model.Sync.IsBusy);
+    }
+}
+
+public sealed class SettingsTests : IDisposable
+{
+    private readonly TempData _data = new(initialize: false);
+
+    public void Dispose() => _data.Dispose();
+
+    [Fact]
+    public void OnlyAFolderThatExistsOffTheSystemDriveIsAccepted()
+    {
+        var model = new SettingsViewModel(new AppSettings(), systemDrive: null);
+        model.DataRoot = Path.Combine(_data.Base, "nope");
+        Assert.Null(model.Validate());
+        Assert.Contains("does not exist", model.Error);
+        model.DataRoot = _data.Root;
+        Assert.Equal(_data.Root, model.Validate()!.DataRoot);
+        Assert.Null(model.Error);
+
+        var onSystem = new SettingsViewModel(new AppSettings(_data.Root), Path.GetPathRoot(_data.Root)!.TrimEnd('\\'));
+        Assert.Null(onSystem.Validate());
+        Assert.Contains("internal disk", onSystem.Error);
+    }
+
+    [Fact]
+    public void SettingsAreSavedAndReadBack()
+    {
+        var file = Path.Combine(_data.Base, "profile", "settings.json");
+        Assert.Equal(new AppSettings(), AppSettings.Load(file));
+        new AppSettings(@"E:\data", @"E:\guide.md").Save(file);
+        Assert.Equal(new AppSettings(@"E:\data", @"E:\guide.md"), AppSettings.Load(file));
+        File.WriteAllText(file, "{broken");
+        Assert.Equal(new AppSettings(), AppSettings.Load(file));
+    }
+}
+
+public sealed class KeyMapTests
+{
+    [Theory]
+    [InlineData(Key.H, AppKey.Healthy)]
+    [InlineData(Key.S, AppKey.Stressed)]
+    [InlineData(Key.U, AppKey.Unsure)]
+    [InlineData(Key.B, AppKey.Bad)]
+    [InlineData(Key.O, AppKey.OldDamage)]
+    [InlineData(Key.N, AppKey.Note)]
+    [InlineData(Key.Space, AppKey.Next)]
+    [InlineData(Key.Right, AppKey.Next)]
+    [InlineData(Key.Left, AppKey.Previous)]
+    [InlineData(Key.Z, AppKey.Undo)]
+    [InlineData(Key.D, AppKey.LabelDay)]
+    [InlineData(Key.I, AppKey.Context)]
+    [InlineData(Key.G, AppKey.Grid)]
+    [InlineData(Key.OemQuestion, AppKey.Guide)]
+    [InlineData(Key.Y, AppKey.Sync)]
+    [InlineData(Key.D1, AppKey.Type1)]
+    [InlineData(Key.NumPad5, AppKey.Type5)]
+    [InlineData(Key.Escape, AppKey.Escape)]
+    public void TheKeysOfTheBrowserTool(Key key, AppKey expected) =>
+        Assert.Equal(expected, KeyMap.Map(key, ModifierKeys.None));
+
+    [Fact]
+    public void ShortcutsWithControlOrAltAreLeftAlone()
+    {
+        Assert.Null(KeyMap.Map(Key.H, ModifierKeys.Control));
+        Assert.Null(KeyMap.Map(Key.D, ModifierKeys.Alt));
+        Assert.Equal(AppKey.Guide, KeyMap.Map(Key.OemQuestion, ModifierKeys.Shift));
+        Assert.Null(KeyMap.Map(Key.Q, ModifierKeys.None));
+        Assert.False(KeyMap.Repeats(AppKey.Healthy));
+    }
+}
+
+public sealed class ZoomTests
+{
+    private static ZoomState Photo(double pixelsPerUnit = 1)
+    {
+        var zoom = new ZoomState { PixelsPerUnit = pixelsPerUnit };
+        zoom.SetView(1000, 600);
+        zoom.SetImage(4000, 3000);
+        return zoom;
+    }
+
+    [Fact]
+    public void APhotoFirstFitsAndIsCentered()
+    {
+        var zoom = Photo();
+        Assert.True(zoom.IsFit);
+        Assert.Equal(0.2, zoom.Scale);
+        Assert.Equal((100.0, 0.0), (zoom.OffsetX, zoom.OffsetY));
+    }
+
+    [Theory]
+    [InlineData(1.0, 1.0)]
+    [InlineData(1.5, 1 / 1.5)]
+    public void DoubleClickTogglesBetweenFitAndOneHundredPercent(double pixelsPerUnit, double scale)
+    {
+        var zoom = Photo(pixelsPerUnit);
+        zoom.Toggle(500, 300);
+        Assert.Equal(scale, zoom.Scale, 10);
+        Assert.False(zoom.IsFit);
+        zoom.Toggle(10, 10);
+        Assert.True(zoom.IsFit);
+    }
+
+    [Fact]
+    public void ZoomingKeepsThePointUnderTheMouse()
+    {
+        var zoom = Photo();
+        var (x, y) = ((500 - zoom.OffsetX) / zoom.Scale, (300 - zoom.OffsetY) / zoom.Scale);
+        zoom.ZoomBy(4, 500, 300);
+        Assert.Equal(500, zoom.OffsetX + x * zoom.Scale, 6);
+        Assert.Equal(300, zoom.OffsetY + y * zoom.Scale, 6);
+    }
+
+    [Fact]
+    public void ZoomHasLimitsAndPanningLeavesNoGap()
+    {
+        var zoom = Photo();
+        zoom.ZoomBy(0.001, 0, 0);
+        Assert.Equal(zoom.FitScale, zoom.Scale);
+        zoom.ZoomBy(1000, 0, 0);
+        Assert.Equal(8, zoom.Scale);
+        zoom.Pan(1e9, 1e9);
+        Assert.Equal((0.0, 0.0), (zoom.OffsetX, zoom.OffsetY));
+        zoom.Pan(-1e9, -1e9);
+        Assert.Equal((1000 - 4000 * 8.0, 600 - 3000 * 8.0), (zoom.OffsetX, zoom.OffsetY));
+    }
+
+    [Fact]
+    public void AnotherViewCanShowTheSamePartOfTheScene()
+    {
+        var first = Photo();
+        first.ZoomBy(5, 200, 150);
+        var second = new ZoomState();
+        second.SetView(1000, 600);
+        second.SetImage(2000, 1500); // the same scene at half the size
+        second.Apply(first.Framing);
+        var (a, b) = (first.Framing, second.Framing);
+        Assert.Equal(a.Zoom, b.Zoom, 6);
+        Assert.Equal(a.CenterX, b.CenterX, 6);
+        Assert.Equal(a.CenterY, b.CenterY, 6);
+    }
+}
+
+public sealed class ContextTextTests
+{
+    [Fact]
+    public void DosesAndEventsComeBeforeTheSensorTable()
+    {
+        var text = ContextViewModel.Format(new ContextData("2026-12-02",
+            [new SensorSample(1796299200, 6, 900, 68.5, null, 50)],
+            [new Dose(1796299300, "micro", 4, "veg", null)],
+            null));
+        Assert.True(text.IndexOf("Doses", StringComparison.Ordinal) < text.IndexOf("Sensors", StringComparison.Ordinal));
+        Assert.Contains("micro", text);
+        Assert.Contains("4.0 mL", text);
+        Assert.Contains("6.00", text);
+        Assert.Contains("grow records not set up yet", text);
+    }
+}
