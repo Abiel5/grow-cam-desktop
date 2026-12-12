@@ -1,0 +1,78 @@
+namespace GrowCam.Core.Data;
+
+/// <summary>One row of the photos table, without the original JSON text.</summary>
+public sealed record Photo(
+    string PhotoId,
+    string TentId,
+    double Ts,
+    string LightDay,
+    string? File,
+    string Status,
+    long? LightSeen,
+    double? Brightness,
+    string? Usable);
+
+public enum LabelKind
+{
+    Health,
+    StressType,
+    OldDamage,
+    Note,
+}
+
+public enum LabelSource
+{
+    Single,
+    BulkDay,
+}
+
+/// <summary>The words stored in the labels and photos tables.</summary>
+public static class LabelText
+{
+    public const string Healthy = "healthy";
+    public const string Stressed = "stressed";
+    public const string Unsure = "unsure";
+    public const string Bad = "bad";
+    public const string Yes = "yes";
+    public const string No = "no";
+
+    public static readonly IReadOnlyList<string> HealthValues = [Healthy, Stressed, Unsure];
+    public static readonly IReadOnlyList<string> StressTypes = ["nutrient", "light", "heat", "pest", "other"];
+
+    public static string ToText(this LabelKind kind) => kind switch
+    {
+        LabelKind.Health => "health",
+        LabelKind.StressType => "stress_type",
+        LabelKind.OldDamage => "old_damage",
+        LabelKind.Note => "note",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    public static string ToText(this LabelSource source) => source switch
+    {
+        LabelSource.Single => "single",
+        LabelSource.BulkDay => "bulk_day",
+        _ => throw new ArgumentOutOfRangeException(nameof(source)),
+    };
+
+    public static LabelKind ParseKind(string text) => text switch
+    {
+        "health" => LabelKind.Health,
+        "stress_type" => LabelKind.StressType,
+        "old_damage" => LabelKind.OldDamage,
+        "note" => LabelKind.Note,
+        _ => throw new GrowCamException($"unknown label kind '{text}'"),
+    };
+
+    public static void CheckValue(LabelKind kind, string value)
+    {
+        if (kind == LabelKind.Health && !HealthValues.Contains(value))
+        {
+            throw new GrowCamException($"unknown health value '{value}'");
+        }
+        if (kind == LabelKind.StressType && !StressTypes.Contains(value))
+        {
+            throw new GrowCamException($"unknown stress type '{value}'");
+        }
+    }
+}
