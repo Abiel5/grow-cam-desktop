@@ -85,6 +85,16 @@ public sealed class WindowTests : IDisposable
         Key_(Key.Escape);
         Assert.False(model.IsComparing);
 
+        var settings = new SettingsWindow(new SettingsViewModel(model.Settings, null))
+        {
+            Left = -20000,
+            Top = -20000,
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            ShowActivated = false,
+        };
+        settings.Show();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        settings.Close();
         window.Close();
     });
 
