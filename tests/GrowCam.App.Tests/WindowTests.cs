@@ -29,8 +29,13 @@ public sealed class WindowTests : IDisposable
         _data.Add("b", photo: Pictures.Jpeg(3200, 2400));
         Ingester.Ingest(_data.Folder);
 
-        var app = new App.App();
-        app.InitializeComponent();
+        // A plain Application with the app's colors. Constructing the real App here would also run its
+        // startup, which opens a window on the user's own settings and data folder.
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri("/GrowCam;component/Theme.xaml", UriKind.Relative),
+        });
         var pi = new FolderRemote(Path.Combine(_data.Base, "pi"));
         var services = new AppServices(() => pi, () => new NoRows(), new Answers(), null,
             action => Dispatcher.CurrentDispatcher.BeginInvoke(action));
@@ -44,6 +49,8 @@ public sealed class WindowTests : IDisposable
             ShowActivated = false,
         };
         window.Show();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Equal([window], app.Windows.Cast<Window>()); // nothing else was started
 
         void Key_(Key key) => window.RaiseEvent(
             new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, key)

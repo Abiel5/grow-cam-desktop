@@ -38,4 +38,5 @@ read the real camera and history database (read only).
 - The schema is defined in `Data/Schema.cs`. Change its version with any change to it, and update
   `docs/data-model.md`.
 - Warnings are errors. Keep logic out of code-behind so it can be tested.
+- Tests never construct `App`: that would run its startup against the real data folder.
 - Test data is synthetic. No real photos, credentials or IP addresses in the repository.
