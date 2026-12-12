@@ -1,3 +1,5 @@
-* text=auto
+* text=auto eol=lf
 # Reference files are compared byte for byte, so line endings are never converted.
 tests/golden/** -text
+*.png binary
+*.jpg binary
