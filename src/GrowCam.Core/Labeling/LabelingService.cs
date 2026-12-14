@@ -7,6 +7,7 @@ namespace GrowCam.Core.Labeling;
 public enum PhotoFilter
 {
     NeedsLabel,
+    Labeled,
     LikelyDark,
     Everything,
 }
@@ -30,8 +31,8 @@ public sealed record PhotoView(
     public bool IsDark => LightSeen == 0;
 }
 
-/// <summary>The photos of a list and how many still need a label.</summary>
-public sealed record PhotoList(IReadOnlyList<PhotoView> Photos, int Left);
+/// <summary>The photos of a list, how many still need a label and how many are done.</summary>
+public sealed record PhotoList(IReadOnlyList<PhotoView> Photos, int Left, int Done);
 
 public sealed record Comparison(int DaysBack, PhotoView Photo);
 
@@ -67,11 +68,21 @@ public sealed class LabelingService
         var rows = filter switch
         {
             PhotoFilter.NeedsLabel => dataset.Photos.Queue(day),
+            PhotoFilter.Labeled => dataset.Photos.Labeled(day),
             PhotoFilter.LikelyDark => dataset.Photos.Queue(day, darkOnly: true),
             PhotoFilter.Everything => dataset.Photos.Taken(day),
             _ => throw new ArgumentOutOfRangeException(nameof(filter)),
         };
-        return new PhotoList([.. rows.Select(row => View(dataset, row))], dataset.Photos.Queue(day).Count);
+        return new PhotoList([.. rows.Select(row => View(dataset, row))], dataset.Photos.Queue(day).Count,
+            dataset.Photos.Labeled(day).Count);
+    }
+
+    /// <summary>How many photos still need a label, and how many are done.</summary>
+    public (int Left, int Done) Counts(string? day = null)
+    {
+        CheckDay(day);
+        using var dataset = Dataset.Open(_folder);
+        return (dataset.Photos.Queue(day).Count, dataset.Photos.Labeled(day).Count);
     }
 
     public IReadOnlyList<DayStats> Days()

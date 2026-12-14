@@ -98,6 +98,21 @@ public sealed class ListingTests : LabelingTestBase
     }
 
     [Fact]
+    public void LabeledAndBadPhotosMakeUpTheDoneList()
+    {
+        Add("a");
+        Add("b", hours: 1);
+        Add("c", Day2, 24);
+        Start();
+        Service.Label("a", LabelKind.Health, "unsure");
+        Service.SetUsable("b", "bad");
+        Service.Label("c", LabelKind.Note, "a note alone does not count");
+        Assert.Equal(["a", "b"], Ids(PhotoFilter.Labeled));
+        Assert.Empty(Ids(PhotoFilter.Labeled, Day2));
+        Assert.Equal((1, 2), Service.Counts());
+    }
+
+    [Fact]
     public void ABadDayIsRefused()
     {
         Start();

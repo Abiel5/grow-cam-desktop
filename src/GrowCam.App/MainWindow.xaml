@@ -105,6 +105,7 @@
                     <ComboBox x:Name="FilterBox" Width="124" Focusable="False" SelectedValuePath="Tag"
                               SelectedValue="{Binding Filter}">
                         <ComboBoxItem Content="needs label" Tag="{x:Static labeling:PhotoFilter.NeedsLabel}" />
+                        <ComboBoxItem Content="labeled" Tag="{x:Static labeling:PhotoFilter.Labeled}" />
                         <ComboBoxItem Content="likely dark" Tag="{x:Static labeling:PhotoFilter.LikelyDark}" />
                         <ComboBoxItem Content="everything" Tag="{x:Static labeling:PhotoFilter.Everything}" />
                     </ComboBox>
@@ -140,10 +141,6 @@
                         <TextBlock Style="{StaticResource DimText}" Margin="0,0,14,0">
                             <Run Text="tent" /> <Run Text="{Binding Current.View.TentId, Mode=OneWay}"
                                                      Foreground="{StaticResource Text}" />
-                        </TextBlock>
-                        <TextBlock Style="{StaticResource DimText}" Margin="0,0,14,0">
-                            <Run Text="{Binding Left, Mode=OneWay}" Foreground="{StaticResource Text}" />
-                            <Run Text="left to label" />
                         </TextBlock>
                         <TextBlock Style="{StaticResource DimText}" Text="{Binding PositionText}" />
                     </WrapPanel>
@@ -183,10 +180,51 @@
                         </StackPanel>
                         <UniformGrid Columns="2" Visibility="{Binding IsGrid, Converter={StaticResource Shown}}">
                             <Button Content="Select all" Margin="0,4,2,0" Command="{Binding SelectAllCommand}" />
-                            <Button Content="Clear" Margin="2,4,0,0" Command="{Binding ClearSelectionCommand}" />
+                            <Button Content="Done" Margin="2,4,0,0" Command="{Binding ClearSelectionCommand}"
+                                    ToolTip="Clears the selection; labeled photos move to their bucket" />
                         </UniformGrid>
                         <Button Content="Undo (Z)" Command="{Binding UndoCommand}" />
                     </StackPanel>
+
+                    <!-- The two buckets: photos leave the first for the second as they are labeled. -->
+                    <UniformGrid DockPanel.Dock="Top" Columns="2" Margin="0,0,0,10">
+                        <Button Margin="0,0,2,0" Command="{Binding ShowCommand}"
+                                CommandParameter="{x:Static labeling:PhotoFilter.NeedsLabel}"
+                                HorizontalAlignment="Stretch">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                    <Setter Property="Focusable" Value="False" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Filter}"
+                                                     Value="{x:Static labeling:PhotoFilter.NeedsLabel}">
+                                            <Setter Property="Background" Value="#2F5C85" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <TextBlock>
+                                <Run Text="To label" /> <Run Text="{Binding Left, Mode=OneWay}" FontWeight="SemiBold" />
+                            </TextBlock>
+                        </Button>
+                        <Button Margin="2,0,0,0" Command="{Binding ShowCommand}"
+                                CommandParameter="{x:Static labeling:PhotoFilter.Labeled}"
+                                HorizontalAlignment="Stretch">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                    <Setter Property="Focusable" Value="False" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Filter}"
+                                                     Value="{x:Static labeling:PhotoFilter.Labeled}">
+                                            <Setter Property="Background" Value="#2F5C85" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <TextBlock>
+                                <Run Text="Labeled" /> <Run Text="{Binding Done, Mode=OneWay}" FontWeight="SemiBold" />
+                            </TextBlock>
+                        </Button>
+                    </UniformGrid>
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                         <StackPanel Margin="0,0,4,0">
@@ -327,7 +365,6 @@
                     <Border DataContext="{Binding Current}" Style="{StaticResource HealthBorder}">
                         <views:ZoomableImage Photo="{Binding}" Style="{StaticResource Dimmed}" />
                     </Border>
-                    <TextBlock Text="{Binding EmptyText}" Style="{StaticResource DimText}" HorizontalAlignment="Center" />
 
                     <TextBlock Grid.Row="1" Style="{StaticResource DimText}" HorizontalAlignment="Center" FontSize="12"
                                TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"
@@ -358,6 +395,9 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </Grid>
+
+                <TextBlock Text="{Binding EmptyText}" Style="{StaticResource DimText}" HorizontalAlignment="Center"
+                           VerticalAlignment="Center" IsHitTestVisible="False" />
 
                 <!-- Day grid -->
                 <ListBox x:Name="GridList" ItemsSource="{Binding GridRows}" Margin="8" Focusable="False"

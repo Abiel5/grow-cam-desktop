@@ -30,6 +30,11 @@ database and lists the gaps. From the command line: `growcam sync --dry-run`, th
 
 Tick the boxes in the panel on the left. Each tick is saved at once; unticking takes the label off.
 
+The two buttons at the top of the panel are the buckets: **To label** and **Labeled**. Ticking
+healthy, unsure, bad photo or a cause moves the photo to **Labeled** at once, so set old damage and
+the note first. A stressed photo waits for its cause, or for **Next** (in the grid, **Done**).
+**Undo** brings the last one back. To change an old label, open **Labeled** and tick again.
+
 - **Health:** healthy, stressed or unsure, one at a time.
 - **Cause:** open once a photo is stressed. Optional.
 - **Marks:** old damage, bad photo.
@@ -41,7 +46,7 @@ photos this photo's health label, after asking. **Undo** takes back the last cha
 ### Several at once
 
 Press **Grid**, click the photos to select them (shift-click for a range, or **Select all**), then
-tick. All the selected photos get the label as one step, so one **Undo** takes it back. A box shows
+tick. All the selected photos get the label as one step, so one **Undo** brings them all back. A box shows
 a mixed mark when the selected photos differ, and you are asked before a different health label is
 replaced. Double-click a photo to open it.
 

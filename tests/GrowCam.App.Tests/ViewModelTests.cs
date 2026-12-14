@@ -73,13 +73,13 @@ public sealed class LabelingScreenTests : ViewModelTestBase
     public void HealthyAndUnsureLabelAndAdvance()
     {
         var model = Open();
-        Assert.Equal(("a", "1 of 3", 3), (model.Current!.PhotoId, model.PositionText, model.Left));
+        Assert.Equal(("a", "1 of 3", 3, 0), (model.Current!.PhotoId, model.PositionText, model.Left, model.Done));
         Press(model, AppKey.Healthy);
-        Assert.Equal(("b", 2), (model.Current.PhotoId, model.Left));
+        Assert.Equal(("b", "1 of 2", 2, 1), (model.Current.PhotoId, model.PositionText, model.Left, model.Done));
         Press(model, AppKey.Unsure);
         Assert.Equal(("c", 1), (model.Current.PhotoId, model.Left));
         Assert.Equal(("healthy", "unsure"), (Stored("a").Health, Stored("b").Health));
-        Assert.Equal("healthy", model.Photos[0].State);
+        Assert.Equal(["c"], model.Photos.Select(p => p.PhotoId));
     }
 
     [Fact]
@@ -106,15 +106,18 @@ public sealed class LabelingScreenTests : ViewModelTestBase
     }
 
     [Fact]
-    public void BadPhotoAdvancesAndCanBeTakenBack()
+    public void ABadPhotoMovesToTheLabeledBucketAndCanBeTakenBack()
     {
         var model = Open();
         Press(model, AppKey.Bad);
         Assert.Equal(("b", 2), (model.Current!.PhotoId, model.Left));
-        Press(model, AppKey.Previous);
-        Assert.True(model.BadOption.State);
-        Press(model, AppKey.Bad); // a second press removes the mark and stays
-        Assert.Equal(("a", false, 3), (model.Current!.PhotoId, model.Current.IsBad, model.Left));
+
+        model.Filter = PhotoFilter.Labeled;
+        Assert.Equal(("a", true), (model.Current!.PhotoId, model.BadOption.State));
+        Press(model, AppKey.Bad); // a second press removes the mark
+        Assert.Equal((false, 3), (model.Current.IsBad, model.Left));
+        model.Filter = PhotoFilter.NeedsLabel;
+        Assert.Equal(3, model.Photos.Count);
     }
 
     [Fact]
@@ -320,34 +323,86 @@ public sealed class CheckBoxTests : ViewModelTestBase
         model.CauseOptions.Single(o => o.Value == value);
 
     [Fact]
-    public void TickingLabelsThePhotoAndStaysOnIt()
+    public void TickingHealthyMovesThePhotoOutAtOnce()
     {
         var model = Open();
         Tick(Health(model, "healthy"));
-        Assert.Equal(("a", "healthy", 2), (model.Current!.PhotoId, Stored("a").Health, model.Left));
+        Assert.Equal("healthy", Stored("a").Health);
+        Assert.Equal(("b", 2, 1), (model.Current!.PhotoId, model.Left, model.Done));
+        Assert.False(Health(model, "healthy").State); // the boxes now show the next photo
+        Assert.Equal("moved to Labeled", model.Toast!.Text);
+    }
+
+    [Fact]
+    public void AStressedPhotoWaitsForItsCause()
+    {
+        var model = Open();
+        Tick(Health(model, "stressed"));
+        Assert.Equal("a", model.Current!.PhotoId);
+        Assert.Contains("press Next", model.PanelHint);
+        Tick(Cause(model, "heat"));
+        Assert.Equal(("stressed", "heat"), (Stored("a").Health, Stored("a").StressType));
+        Assert.Equal("b", model.Current.PhotoId);
+    }
+
+    [Fact]
+    public void AStressedPhotoWithoutACauseLeavesOnNext()
+    {
+        var model = Open();
+        Tick(Health(model, "stressed"));
+        model.NextCommand.Execute(null);
+        Assert.Equal(["b", "c"], model.Photos.Select(p => p.PhotoId));
+        Assert.Equal("b", model.Current!.PhotoId);
+    }
+
+    [Fact]
+    public void TheLabeledBucketShowsWhatWasDoneAndUntickingSendsItBack()
+    {
+        var model = Open();
+        Tick(Health(model, "healthy"));
+        model.ShowCommand.Execute(PhotoFilter.Labeled);
+        Assert.Equal("a", Assert.Single(model.Photos).PhotoId);
         Assert.True(Health(model, "healthy").State);
 
+        Tick(Health(model, "unsure")); // changing the label keeps it here
+        Assert.Equal(("a", true), (model.Current!.PhotoId, Health(model, "unsure").State));
+
+        Tick(Health(model, "unsure"));
+        Assert.Null(Stored("a").Health);
+        Assert.Equal(3, model.Left);
+        model.ShowCommand.Execute(PhotoFilter.NeedsLabel);
+        Assert.Equal(["a", "b", "c"], model.Photos.Select(p => p.PhotoId));
+    }
+
+    [Fact]
+    public void InTheEverythingViewNothingMoves()
+    {
+        var model = Open();
+        model.Filter = PhotoFilter.Everything;
+        Tick(Health(model, "healthy"));
+        Assert.Equal(("a", 3), (model.Current!.PhotoId, model.Photos.Count));
+        Assert.True(Health(model, "healthy").State);
         Tick(Health(model, "unsure")); // one health label at a time
         Assert.False(Health(model, "healthy").State);
         Assert.True(Health(model, "unsure").State);
     }
 
     [Fact]
-    public void UntickingTakesTheLabelOff()
+    public void WhenEverythingIsLabeledTheScreenSaysSo()
     {
-        var model = Open();
+        var model = Open("a");
         Tick(Health(model, "healthy"));
-        Tick(Health(model, "healthy"));
-        Assert.Null(Stored("a").Health);
-        Assert.Equal(3, model.Left);
-        Press(model, AppKey.Undo);
-        Assert.Equal("healthy", Stored("a").Health);
+        Assert.Null(model.Current);
+        Assert.Contains("All caught up", model.EmptyText);
+        model.Filter = PhotoFilter.Labeled;
+        Assert.Equal("a", model.Current!.PhotoId);
     }
 
     [Fact]
     public void CausesAreForStressedPhotosOnly()
     {
         var model = Open();
+        model.Filter = PhotoFilter.Everything;
         Assert.All(model.CauseOptions, o => Assert.False(o.IsEnabled));
         Tick(Health(model, "stressed"));
         Assert.All(model.CauseOptions, o => Assert.True(o.IsEnabled));
@@ -365,6 +420,7 @@ public sealed class CheckBoxTests : ViewModelTestBase
     public void MarksTickAndUntick()
     {
         var model = Open();
+        model.Filter = PhotoFilter.Everything;
         Tick(model.OldDamageOption);
         Tick(model.BadOption);
         Assert.Equal((true, "bad", "a"), (Stored("a").OldDamage, Stored("a").Usable, model.Current!.PhotoId));
@@ -383,7 +439,7 @@ public sealed class CheckBoxTests : ViewModelTestBase
     }
 
     [Fact]
-    public void SelectedPhotosGetTheSameLabelAsOneStep()
+    public void SelectedPhotosGetTheSameLabelAndLeaveTogether()
     {
         var model = Open();
         Press(model, AppKey.Grid);
@@ -394,23 +450,51 @@ public sealed class CheckBoxTests : ViewModelTestBase
 
         Tick(Health(model, "healthy"));
         Assert.Equal(("healthy", null, "healthy"), (Stored("a").Health, Stored("b").Health, Stored("c").Health));
-        Assert.Equal("healthy", model.Photos[0].State);
-        Assert.Equal(1, model.Left);
+        Assert.Equal(["b"], model.Photos.Select(p => p.PhotoId));
+        Assert.Equal((1, 2, 0), (model.Left, model.Done, model.SelectedCount));
         Assert.Empty(Dialogs.Asked);
-        Assert.Equal(2, model.SelectedCount); // still selected, for a second box
+        Assert.Equal("2 photos moved to Labeled", model.Toast!.Text);
 
-        Tick(model.OldDamageOption);
-        Assert.True(Stored("c").OldDamage);
-
-        Press(model, AppKey.Undo, AppKey.Undo);
+        Press(model, AppKey.Undo); // they come back, still selected
         Assert.Equal((null, null), (Stored("a").Health, Stored("c").Health));
-        Assert.Equal(2, model.SelectedCount);
+        Assert.Equal(["a", "b", "c"], model.Photos.Select(p => p.PhotoId));
+        Assert.Equal([true, false, true], model.Photos.Select(p => p.IsSelected));
+    }
+
+    [Fact]
+    public void StressedPhotosInTheGridStayUntilDone()
+    {
+        var model = Open();
+        Press(model, AppKey.Grid);
+        model.ToggleSelect(model.Photos[0]);
+        Tick(model.OldDamageOption);
+        Tick(Health(model, "stressed"));
+        Assert.Equal(3, model.Photos.Count);
+        Assert.Contains("press Done", model.PanelHint);
+
+        model.ClearSelectionCommand.Execute(null); // the Done button
+        Assert.Equal(["b", "c"], model.Photos.Select(p => p.PhotoId));
+        Assert.Equal(("stressed", true), (Stored("a").Health, Stored("a").OldDamage));
+    }
+
+    [Fact]
+    public void ClickingAnotherPhotoMovesLabeledOnesOn()
+    {
+        var model = Open();
+        Press(model, AppKey.Grid);
+        model.ToggleSelect(model.Photos[0]);
+        Tick(Health(model, "stressed"));
+        model.ToggleSelect(model.Photos[1]);
+        Assert.Equal(["b", "c"], model.Photos.Select(p => p.PhotoId));
+        Assert.Equal([true, false], model.Photos.Select(p => p.IsSelected));
+        Assert.Equal("Label 1 selected photo", model.PanelTitle);
     }
 
     [Fact]
     public void ABoxIsMixedWhenSelectedPhotosDiffer()
     {
         var model = Open();
+        model.Filter = PhotoFilter.Everything;
         Tick(Health(model, "stressed"));
         Press(model, AppKey.Grid);
         model.SelectAllCommand.Execute(null);
@@ -422,6 +506,7 @@ public sealed class CheckBoxTests : ViewModelTestBase
     public void ChangingLabelsThatDifferIsAskedFirst()
     {
         var model = Open();
+        model.Filter = PhotoFilter.Everything;
         Tick(Health(model, "stressed"));
         Press(model, AppKey.Grid);
         model.SelectAllCommand.Execute(null);
@@ -440,6 +525,7 @@ public sealed class CheckBoxTests : ViewModelTestBase
     public void ACauseGoesToTheStressedPhotosOfASelection()
     {
         var model = Open();
+        model.Filter = PhotoFilter.Everything;
         Tick(Health(model, "stressed"));
         Press(model, AppKey.Grid);
         model.SelectAllCommand.Execute(null);

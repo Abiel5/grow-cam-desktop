@@ -37,18 +37,48 @@ public sealed partial class MainViewModel
     {
         HealthOptions =
         [
-            Option("Healthy", "H", LabelText.Healthy, (value, state) => SetHealth(state == true ? null : value)),
-            Option("Stressed", "S", LabelText.Stressed, (value, state) => SetHealth(state == true ? null : value)),
-            Option("Unsure", "U", LabelText.Unsure, (value, state) => SetHealth(state == true ? null : value)),
+            Option("Healthy", "H", LabelText.Healthy, TickHealth),
+            Option("Stressed", "S", LabelText.Stressed, TickHealth),
+            Option("Unsure", "U", LabelText.Unsure, TickHealth),
         ];
         CauseOptions =
         [
             .. LabelText.StressTypes.Select((type, i) => Option(
-                char.ToUpperInvariant(type[0]) + type[1..], $"{i + 1}", type,
-                (value, state) => SetCause(state == true ? null : value))),
+                char.ToUpperInvariant(type[0]) + type[1..], $"{i + 1}", type, TickCause)),
         ];
         OldDamageOption = Option("Old damage", "O", "old_damage", (_, state) => ToggleOldDamage(state));
-        BadOption = Option("Bad photo", "B", LabelText.Bad, (_, state) => ToggleBad(state));
+        BadOption = Option("Bad photo", "B", LabelText.Bad, (_, state) => TickBad(state));
+    }
+
+    // Healthy and unsure finish a photo. Stressed waits, so that a cause can be given.
+    private void TickHealth(string value, bool? state)
+    {
+        if (state == true)
+        {
+            SetHealth(null);
+        }
+        else if (SetHealth(value) && value != LabelText.Stressed)
+        {
+            Leave();
+        }
+    }
+
+    private void TickCause(string type, bool? state)
+    {
+        SetCause(state == true ? null : type);
+        if (state != true)
+        {
+            Leave();
+        }
+    }
+
+    private void TickBad(bool? state)
+    {
+        ToggleBad(state);
+        if (state != true)
+        {
+            Leave();
+        }
     }
 
     private OptionItem Option(string text, string key, string value, Action<string, bool?> toggle) =>
@@ -71,8 +101,12 @@ public sealed partial class MainViewModel
         PanelTitle = !IsGrid ? "Label this photo"
             : count == 0 ? "No photos selected"
             : $"Label {count} selected photo{(count == 1 ? "" : "s")}";
+        // A stressed photo stays put until a cause is given or the user moves on.
+        var waiting = targets.Any(p => !Belongs(p.View));
         PanelHint = IsGrid
-            ? "Click to select, shift-click for a range, double-click to open."
+            ? waiting ? "Tick a cause, or press Done to move these on."
+                : "Click to select, shift-click for a range, double-click to open."
+            : waiting ? "Tick a cause, or press Next to move on."
             : Current?.View.IsDark == true ? "This photo looks dark: the lights may have been off." : "";
 
         foreach (var option in HealthOptions)
@@ -187,7 +221,7 @@ public sealed partial class MainViewModel
             _pendingStress = true; // waits, so that a cause can follow
             Say("stressed. 1 nutrient  2 light  3 heat  4 pest  5 other, or → to move on", 4);
         }
-        else if (advance)
+        else if (advance && !Leave())
         {
             Next();
         }
@@ -199,13 +233,17 @@ public sealed partial class MainViewModel
         {
             SetCause(type);
             RefreshPanel();
+            Leave();
         }
         else if (_pendingStress)
         {
             SetCause(type);
             _pendingStress = false;
             RefreshPanel();
-            Next();
+            if (!Leave())
+            {
+                Next();
+            }
         }
     }
 
@@ -213,7 +251,7 @@ public sealed partial class MainViewModel
     {
         var marking = BadOption.State != true;
         ToggleBad(BadOption.State);
-        if (marking && !IsGrid && Current is not null)
+        if (marking && !Leave())
         {
             Next();
         }
@@ -258,6 +296,12 @@ public sealed partial class MainViewModel
     public void ToggleSelect(PhotoItem photo)
     {
         CommitNote();
+        Sweep(); // starting on another photo finishes the ones already labeled
+        if (!Photos.Contains(photo))
+        {
+            RefreshPanel();
+            return;
+        }
         photo.IsSelected = !photo.IsSelected;
         _anchor = photo;
         RefreshPanel();
@@ -302,7 +346,8 @@ public sealed partial class MainViewModel
             photo.IsSelected = false;
         }
         _anchor = null;
-        RefreshPanel();
+        Sweep();
+        Show(Current);
     }
 
     /// <summary>Shows one photo from the grid.</summary>

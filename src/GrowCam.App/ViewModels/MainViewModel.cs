@@ -77,6 +77,11 @@ public sealed partial class MainViewModel : ObservableObject
     private int _left;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptyText))]
+    private int _done;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptyText))]
     private PhotoFilter _filter = PhotoFilter.NeedsLabel;
 
     [ObservableProperty]
@@ -133,7 +138,10 @@ public sealed partial class MainViewModel : ObservableObject
     public bool HasPhoto => Current is not null;
     public string HeaderTitle => IsGrid ? $"Day grid, {Photos.Count} photo{(Photos.Count == 1 ? "" : "s")}" : Current?.When ?? "";
     public string PositionText => Current is null ? "" : $"{Index + 1} of {Photos.Count}";
-    public string EmptyText => Photos.Count > 0 ? "" : "Nothing to show here. Press Y to get new photos from the camera.";
+    public string EmptyText => Photos.Count > 0 ? ""
+        : Filter == PhotoFilter.NeedsLabel && Done > 0 ? "All caught up. Press Labeled on the left to look back."
+        : Filter == PhotoFilter.Labeled ? "Nothing labeled yet."
+        : "Nothing to show here. Press Y to get new photos from the camera.";
     public bool IsComparing => Comparing is not null;
     public bool IsPanelOpen => Panel != SidePanel.None;
     public bool IsGuideOpen => Panel == SidePanel.Guide;
@@ -200,7 +208,7 @@ public sealed partial class MainViewModel : ObservableObject
         var selected = Photos.Where(p => p.IsSelected).Select(p => p.PhotoId).ToHashSet(StringComparer.Ordinal);
         LoadDays();
         var list = _labeling.Photos(Filter, Day);
-        Left = list.Left;
+        (Left, Done) = (list.Left, list.Done);
         Photos = [.. list.Photos.Select(view => new PhotoItem(view, _files)
             { IsSelected = selected.Contains(view.PhotoId) })];
         _anchor = null;
@@ -310,6 +318,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void ToggleGrid()
     {
         CommitNote();
+        Sweep();
         Comparing = null;
         IsGrid = !IsGrid;
         Show(Current);
@@ -319,13 +328,23 @@ public sealed partial class MainViewModel : ObservableObject
     private void Compare(CompareItem item) => Comparing = item;
 
     [RelayCommand]
-    private void Next()
+    private void Show(PhotoFilter filter) => Filter = filter;
+
+    [RelayCommand]
+    private void Next() => Attempt(() =>
     {
         if (IsGrid)
         {
             return;
         }
-        if (Index < Photos.Count - 1)
+        CommitNote();
+        var leaving = Current;
+        Sweep();
+        if (leaving is not null && !Photos.Contains(leaving))
+        {
+            Show(Current); // the next photo has moved into its place
+        }
+        else if (Index < Photos.Count - 1)
         {
             MoveTo(Index + 1);
         }
@@ -333,16 +352,27 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Say("last photo in this list");
         }
-    }
+    });
 
     [RelayCommand]
-    private void Previous()
+    private void Previous() => Attempt(() =>
     {
-        if (!IsGrid && Index > 0)
+        if (IsGrid)
+        {
+            return;
+        }
+        CommitNote();
+        var leaving = Current;
+        Sweep();
+        if (Index > 0)
         {
             MoveTo(Index - 1);
         }
-    }
+        else if (leaving is not null && !Photos.Contains(leaving))
+        {
+            Show(Current);
+        }
+    });
 
     private void MoveTo(int index)
     {
@@ -351,10 +381,47 @@ public sealed partial class MainViewModel : ObservableObject
         Show(Current);
     }
 
+    // Whether a photo with these labels is still part of the list being shown.
+    private bool Belongs(PhotoView view) => Filter switch
+    {
+        PhotoFilter.NeedsLabel => view.Health is null && !view.IsBad,
+        PhotoFilter.LikelyDark => view.Health is null && !view.IsBad && view.IsDark,
+        PhotoFilter.Labeled => view.Health is not null || view.IsBad,
+        _ => true,
+    };
+
+    // Takes out of the list what no longer belongs there. The position stays, so the photo after
+    // a removed one comes into view.
+    private int Sweep()
+    {
+        var staying = Photos.Where(p => Belongs(p.View)).ToList();
+        var gone = Photos.Count - staying.Count;
+        if (gone > 0)
+        {
+            var index = Photos.Take(Index).Count(p => Belongs(p.View));
+            Photos = staying;
+            Index = Math.Clamp(index, 0, Math.Max(0, staying.Count - 1));
+        }
+        return gone;
+    }
+
+    // After a label that finishes a photo: it moves to its bucket at once.
+    private bool Leave()
+    {
+        var bucket = Filter == PhotoFilter.Labeled ? "To label" : "Labeled";
+        var gone = Sweep();
+        if (gone == 0)
+        {
+            return false;
+        }
+        Show(Current);
+        Say(gone == 1 ? $"moved to {bucket}" : $"{gone} photos moved to {bucket}", 2);
+        return true;
+    }
+
     private void RefreshCounts()
     {
-        var days = _labeling!.Days();
-        Left = (int)(Day is null ? days.Sum(d => d.Unlabeled) : days.FirstOrDefault(d => d.LightDay == Day)?.Unlabeled ?? 0);
+        (Left, Done) = _labeling!.Counts(Day);
         LoadDays();
     }
 
@@ -364,17 +431,29 @@ public sealed partial class MainViewModel : ObservableObject
         CommitNote();
         var touched = _labeling!.Undo();
         Say("undone");
-        var list = Photos.ToList();
-        if (touched.Any(id => !list.Exists(p => p.PhotoId == id)))
+
+        // Photos that had moved to a bucket come back into view, wherever their label now puts them.
+        var listed = Photos.Select(p => p.PhotoId).ToHashSet(StringComparer.Ordinal);
+        var back = touched.Where(id => !listed.Contains(id))
+            .Select(id => _labeling.Photo(id))
+            .Where(view => Day is null || view.LightDay == Day)
+            .Select(view => new PhotoItem(view, _files!))
+            .ToList();
+        if (back.Count > 0)
         {
-            Reload(touched[0]);
-            return;
+            Photos = [.. Photos.Concat(back).OrderBy(p => p.View.Ts)];
         }
-        // Updated in place, so the list and the selection stay as they are.
         Refresh(touched);
-        if (!IsGrid)
+        if (IsGrid)
         {
-            Index = list.FindIndex(p => p.PhotoId == touched[0]);
+            foreach (var photo in Photos)
+            {
+                photo.IsSelected = touched.Contains(photo.PhotoId);
+            }
+        }
+        else if (Photos.ToList().FindIndex(p => p.PhotoId == touched[0]) is var found and >= 0)
+        {
+            Index = found;
         }
         Show(Current);
     });
@@ -411,7 +490,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         var labeled = _labeling.LabelDay(day, health, count);
         Say($"labeled {labeled} photo(s) as {health}; Undo takes it back", 5);
-        Reload(photo.PhotoId);
+        Reload(photo.PhotoId); // the labeled ones drop out of the list
     }
 
     private void ToggleContext()

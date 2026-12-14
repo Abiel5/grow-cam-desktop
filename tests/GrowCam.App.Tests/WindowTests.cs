@@ -65,8 +65,9 @@ public sealed class WindowTests : IDisposable
         shown.ZoomBy(8, new Point(100, 100));
         await Until(() => shown.Bitmap!.PixelWidth == 3200);
 
+        var first = model.Current!.PhotoId;
         Key_(Key.H);
-        Assert.Equal(1, model.Index);
+        Assert.NotEqual(first, model.Current!.PhotoId); // labeled, so it left the list
         foreach (var key in new[] { Key.G, Key.G, Key.OemQuestion, Key.I, Key.Y, Key.Escape, Key.N, Key.Escape })
         {
             Key_(key);

@@ -38,6 +38,22 @@ public sealed class PhotoRepository
             ("$day", lightDay));
     }
 
+    /// <summary>Photos that have been dealt with: a health label, or marked bad. Oldest first.</summary>
+    public IReadOnlyList<Photo> Labeled(string? lightDay = null)
+    {
+        var where = """
+            p.status = 'ok'
+            AND (p.usable = 'bad' OR EXISTS (SELECT 1 FROM current_labels c
+                                            WHERE c.photo_id = p.photo_id AND c.kind = 'health'))
+            """;
+        if (lightDay is not null)
+        {
+            where += " AND p.light_day = $day";
+        }
+        return _connection.Query($"SELECT {Columns} FROM photos p WHERE {where} ORDER BY p.ts", Map,
+            ("$day", lightDay));
+    }
+
     /// <summary>Every photo that was taken, oldest first.</summary>
     public IReadOnlyList<Photo> Taken(string? lightDay = null)
     {
