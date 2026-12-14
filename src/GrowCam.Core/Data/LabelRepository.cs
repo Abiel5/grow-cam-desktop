@@ -27,6 +27,28 @@ public sealed class LabelRepository
             reader => (Kind: reader.Text("kind"), Value: reader.Text("value")), ("$id", photoId))
         .ToDictionary(row => LabelText.ParseKind(row.Kind), row => row.Value);
 
+    /// <summary>Takes a kind of label off a photo, history and all, and returns what was there.</summary>
+    public IReadOnlyList<LabelRow> Remove(string photoId, LabelKind kind)
+    {
+        var rows = _connection.Query(
+            "SELECT label_id, photo_id, kind, value, labeled_ts, source FROM labels "
+            + "WHERE photo_id = $id AND kind = $kind",
+            reader => new LabelRow(reader.GetInt64(0), reader.GetString(1), reader.GetString(2),
+                reader.GetString(3), reader.GetDouble(4), reader.GetString(5)),
+            ("$id", photoId), ("$kind", kind.ToText()));
+        foreach (var row in rows)
+        {
+            Delete(row.Id);
+        }
+        return rows;
+    }
+
+    public void Restore(LabelRow row) => _connection.Execute(
+        "INSERT INTO labels (label_id, photo_id, kind, value, labeled_ts, source) "
+        + "VALUES ($label, $id, $kind, $value, $ts, $source)",
+        ("$label", row.Id), ("$id", row.PhotoId), ("$kind", row.Kind), ("$value", row.Value),
+        ("$ts", row.LabeledTs), ("$source", row.Source));
+
     public void Delete(long labelId) =>
         _connection.Execute("DELETE FROM labels WHERE label_id = $id", ("$id", labelId));
 

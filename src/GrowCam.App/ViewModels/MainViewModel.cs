@@ -66,11 +66,11 @@ public sealed partial class MainViewModel : ObservableObject
     private string? _problem;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Current), nameof(HasPhoto), nameof(PositionText))]
+    [NotifyPropertyChangedFor(nameof(Current), nameof(HasPhoto), nameof(PositionText), nameof(HeaderTitle))]
     private int _index;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Current), nameof(HasPhoto), nameof(PositionText), nameof(EmptyText), nameof(GridRows))]
+    [NotifyPropertyChangedFor(nameof(Current), nameof(HasPhoto), nameof(PositionText), nameof(EmptyText), nameof(GridRows), nameof(HeaderTitle))]
     private IReadOnlyList<PhotoItem> _photos = [];
 
     [ObservableProperty]
@@ -83,9 +83,6 @@ public sealed partial class MainViewModel : ObservableObject
     private DayOption? _selectedDay;
 
     [ObservableProperty]
-    private IReadOnlyList<Chip> _chips = [];
-
-    [ObservableProperty]
     private IReadOnlyList<CompareItem> _comparisons = [];
 
     [ObservableProperty]
@@ -93,6 +90,7 @@ public sealed partial class MainViewModel : ObservableObject
     private CompareItem? _comparing;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HeaderTitle))]
     private bool _isGrid;
 
     [ObservableProperty]
@@ -122,6 +120,7 @@ public sealed partial class MainViewModel : ObservableObject
         Sync = new SyncViewModel(services, () => _folder);
         Context = new ContextViewModel(services, () => _folder);
         Sync.Synced += () => Attempt(() => Reload(Current?.PhotoId));
+        CreateOptions();
     }
 
     public AppSettings Settings { get; private set; }
@@ -132,6 +131,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public PhotoItem? Current => Index >= 0 && Index < Photos.Count ? Photos[Index] : null;
     public bool HasPhoto => Current is not null;
+    public string HeaderTitle => IsGrid ? $"Day grid, {Photos.Count} photo{(Photos.Count == 1 ? "" : "s")}" : Current?.When ?? "";
     public string PositionText => Current is null ? "" : $"{Index + 1} of {Photos.Count}";
     public string EmptyText => Photos.Count > 0 ? "" : "Nothing to show here. Press Y to get new photos from the camera.";
     public bool IsComparing => Comparing is not null;
@@ -148,6 +148,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Settings = settings ?? Settings;
         _folder = null;
+        ForgetNote();
         Photos = [];
         Problem = null;
         try
@@ -195,10 +196,14 @@ public sealed partial class MainViewModel : ObservableObject
         {
             return;
         }
+        CommitNote();
+        var selected = Photos.Where(p => p.IsSelected).Select(p => p.PhotoId).ToHashSet(StringComparer.Ordinal);
         LoadDays();
         var list = _labeling.Photos(Filter, Day);
         Left = list.Left;
-        Photos = [.. list.Photos.Select(view => new PhotoItem(view, _files))];
+        Photos = [.. list.Photos.Select(view => new PhotoItem(view, _files)
+            { IsSelected = selected.Contains(view.PhotoId) })];
+        _anchor = null;
         var found = keep is null ? -1 : Photos.ToList().FindIndex(p => p.PhotoId == keep);
         Index = Math.Max(0, found);
         Show(Current);
@@ -229,7 +234,7 @@ public sealed partial class MainViewModel : ObservableObject
         _pendingStress = false;
         IsEditingNote = false;
         Comparing = null;
-        Chips = photo is null ? [] : ChipsFor(photo.View);
+        RefreshPanel();
         Comparisons = photo is null || _labeling is null || _files is null
             ? []
             : [.. _labeling.Compare(photo.PhotoId).Select(c => new CompareItem(
@@ -238,32 +243,6 @@ public sealed partial class MainViewModel : ObservableObject
         {
             _ = Context.LoadAsync(photo?.View.LightDay);
         }
-    }
-
-    private static IReadOnlyList<Chip> ChipsFor(PhotoView view)
-    {
-        var chips = new List<Chip>();
-        if (view.Health is not null)
-        {
-            chips.Add(new Chip(view.StressType is null ? view.Health : $"{view.Health} · {view.StressType}", view.Health));
-        }
-        if (view.OldDamage)
-        {
-            chips.Add(new Chip("old damage", "none"));
-        }
-        if (view.IsBad)
-        {
-            chips.Add(new Chip("bad photo", "bad"));
-        }
-        if (view.IsDark)
-        {
-            chips.Add(new Chip("likely dark", "unsure"));
-        }
-        if (!string.IsNullOrEmpty(view.Note))
-        {
-            chips.Add(new Chip($"note: {view.Note}", "none"));
-        }
-        return chips;
     }
 
     [RelayCommand]
@@ -286,17 +265,17 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 case AppKey.Next: Next(); break;
                 case AppKey.Previous: Previous(); break;
-                case AppKey.Healthy: SetHealth(LabelText.Healthy, advance: true); break;
-                case AppKey.Unsure: SetHealth(LabelText.Unsure, advance: true); break;
-                case AppKey.Stressed: Stressed(); break;
-                case >= AppKey.Type1 and <= AppKey.Type5: SetStressType(LabelText.StressTypes[key - AppKey.Type1]); break;
-                case AppKey.Bad: ToggleBad(); break;
-                case AppKey.OldDamage: ToggleOldDamage(); break;
+                case AppKey.Healthy: KeyHealth(LabelText.Healthy, advance: true); break;
+                case AppKey.Unsure: KeyHealth(LabelText.Unsure, advance: true); break;
+                case AppKey.Stressed: KeyHealth(LabelText.Stressed, advance: false); break;
+                case >= AppKey.Type1 and <= AppKey.Type5: KeyCause(LabelText.StressTypes[key - AppKey.Type1]); break;
+                case AppKey.Bad: KeyBad(); break;
+                case AppKey.OldDamage: ToggleOldDamage(OldDamageOption.State); break;
                 case AppKey.Note: EditNote(); break;
                 case AppKey.Undo: Undo(); break;
                 case AppKey.LabelDay: LabelDay(); break;
                 case AppKey.Context: ToggleContext(); break;
-                case AppKey.Grid: IsGrid = !IsGrid; Comparing = null; break;
+                case AppKey.Grid: ToggleGrid(); break;
                 case AppKey.Guide: ToggleGuide(); break;
                 case AppKey.Sync: OpenSync(); break;
             }
@@ -308,39 +287,47 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (IsEditingNote)
         {
+            NoteText = _noteShown; // what was typed is dropped
             IsEditingNote = false;
         }
         else if (Comparing is not null)
         {
             Comparing = null;
         }
-        else if (!(IsSyncOpen && Sync.IsBusy))
+        else if (IsPanelOpen)
         {
-            Panel = SidePanel.None;
+            if (!(IsSyncOpen && Sync.IsBusy))
+            {
+                Panel = SidePanel.None;
+            }
+        }
+        else if (IsGrid)
+        {
+            ClearSelection();
         }
     }
 
-    [RelayCommand]
-    private void Select(PhotoItem photo)
+    private void ToggleGrid()
     {
-        var found = Photos.ToList().IndexOf(photo);
-        if (found >= 0)
-        {
-            IsGrid = false;
-            Index = found;
-            Attempt(() => Show(Current));
-        }
+        CommitNote();
+        Comparing = null;
+        IsGrid = !IsGrid;
+        Show(Current);
     }
 
     [RelayCommand]
     private void Compare(CompareItem item) => Comparing = item;
 
+    [RelayCommand]
     private void Next()
     {
+        if (IsGrid)
+        {
+            return;
+        }
         if (Index < Photos.Count - 1)
         {
-            Index++;
-            Show(Current);
+            MoveTo(Index + 1);
         }
         else
         {
@@ -348,22 +335,20 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    [RelayCommand]
     private void Previous()
     {
-        if (Index > 0)
+        if (!IsGrid && Index > 0)
         {
-            Index--;
-            Show(Current);
+            MoveTo(Index - 1);
         }
     }
 
-    private void Replace(PhotoView view)
+    private void MoveTo(int index)
     {
-        if (Current is { } photo && photo.PhotoId == view.PhotoId)
-        {
-            photo.View = view;
-            Chips = ChipsFor(view);
-        }
+        CommitNote();
+        Index = index;
+        Show(Current);
     }
 
     private void RefreshCounts()
@@ -373,107 +358,42 @@ public sealed partial class MainViewModel : ObservableObject
         LoadDays();
     }
 
-    private void SetHealth(string value, bool advance)
-    {
-        if (Current is not { } photo)
-        {
-            return;
-        }
-        Replace(_labeling!.Label(photo.PhotoId, LabelKind.Health, value));
-        _lastHealth = value;
-        RefreshCounts();
-        if (advance)
-        {
-            Next();
-        }
-    }
-
-    // Stressed waits, so that a type can follow.
-    private void Stressed()
-    {
-        if (Current is null)
-        {
-            return;
-        }
-        SetHealth(LabelText.Stressed, advance: false);
-        _pendingStress = true;
-        Say("stressed. 1 nutrient  2 light  3 heat  4 pest  5 other, or → to move on", 4);
-    }
-
-    private void SetStressType(string type)
-    {
-        if (!_pendingStress || Current is not { } photo)
-        {
-            return;
-        }
-        Replace(_labeling!.Label(photo.PhotoId, LabelKind.StressType, type));
-        _pendingStress = false;
-        Next();
-    }
-
-    private void ToggleBad()
-    {
-        if (Current is not { } photo)
-        {
-            return;
-        }
-        var view = _labeling!.SetUsable(photo.PhotoId, photo.IsBad ? null : LabelText.Bad);
-        Replace(view);
-        RefreshCounts();
-        if (view.IsBad)
-        {
-            Next();
-        }
-    }
-
-    private void ToggleOldDamage()
-    {
-        if (Current is { } photo)
-        {
-            Replace(_labeling!.Label(photo.PhotoId, LabelKind.OldDamage,
-                photo.View.OldDamage ? LabelText.No : LabelText.Yes));
-        }
-    }
-
-    private void EditNote()
-    {
-        if (Current is { } photo)
-        {
-            NoteText = photo.View.Note ?? "";
-            IsEditingNote = true;
-        }
-    }
-
     [RelayCommand]
-    public void SaveNote()
+    private void Undo() => Attempt(() =>
     {
-        var note = NoteText.Trim();
-        if (Current is { } photo && note.Length > 0)
-        {
-            Attempt(() =>
-            {
-                Replace(_labeling!.Label(photo.PhotoId, LabelKind.Note, note));
-                IsEditingNote = false;
-            });
-        }
-    }
-
-    private void Undo()
-    {
+        CommitNote();
         var touched = _labeling!.Undo();
         Say("undone");
-        Reload(touched.Count > 0 ? touched[0] : null);
-    }
+        var list = Photos.ToList();
+        if (touched.Any(id => !list.Exists(p => p.PhotoId == id)))
+        {
+            Reload(touched[0]);
+            return;
+        }
+        // Updated in place, so the list and the selection stay as they are.
+        Refresh(touched);
+        if (!IsGrid)
+        {
+            Index = list.FindIndex(p => p.PhotoId == touched[0]);
+        }
+        Show(Current);
+    });
 
+    [RelayCommand]
+    private void ApplyDay() => Attempt(LabelDay);
+
+    // The rest of a light day gets the label of this photo, or the last one chosen.
     private void LabelDay()
     {
-        if (Current is not { } photo)
+        if (IsGrid || Current is not { } photo)
         {
             return;
         }
-        if (_lastHealth is null)
+        CommitNote();
+        var health = photo.View.Health ?? _lastHealth;
+        if (health is null)
         {
-            Say("choose a label first (H, S or U), then press D to apply it to the whole day", 5);
+            Say("choose healthy, stressed or unsure first, then apply it to the rest of the day", 5);
             return;
         }
         var day = photo.View.LightDay;
@@ -484,13 +404,13 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
         if (!_services.Dialogs.Confirm(
-                $"Label {count} unlabeled photo(s) from light day {day} as \"{_lastHealth}\"?\n"
+                $"Label {count} unlabeled photo(s) from light day {day} as \"{health}\"?\n"
                 + "Single labels are not changed; bad photos and likely-dark photos are skipped."))
         {
             return;
         }
-        var labeled = _labeling.LabelDay(day, _lastHealth, count);
-        Say($"labeled {labeled} photo(s) as {_lastHealth}; Z undoes it", 5);
+        var labeled = _labeling.LabelDay(day, health, count);
+        Say($"labeled {labeled} photo(s) as {health}; Undo takes it back", 5);
         Reload(photo.PhotoId);
     }
 

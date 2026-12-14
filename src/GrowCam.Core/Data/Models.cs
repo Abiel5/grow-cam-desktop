@@ -24,7 +24,13 @@ public enum LabelSource
 {
     Single,
     BulkDay,
+
+    /// <summary>Given to several photos picked by hand.</summary>
+    Selected,
 }
+
+/// <summary>A label row as stored, so that a removed label can be put back.</summary>
+public sealed record LabelRow(long Id, string PhotoId, string Kind, string Value, double LabeledTs, string Source);
 
 /// <summary>The words stored in the labels and photos tables.</summary>
 public static class LabelText
@@ -52,6 +58,7 @@ public static class LabelText
     {
         LabelSource.Single => "single",
         LabelSource.BulkDay => "bulk_day",
+        LabelSource.Selected => "selected",
         _ => throw new ArgumentOutOfRangeException(nameof(source)),
     };
 

@@ -17,15 +17,16 @@ C# on .NET 10: a class library, a command-line tool and a WPF app.
 - **Syncs safely.** A photo is deleted from the Pi only after the copy on the PC has the same
   SHA-256. An interrupted run can simply be run again. A file that differs from one already
   archived stops the run before anything is copied or deleted.
-- **Labels by keyboard.** `H` healthy, `S` stressed, `U` unsure, `B` bad photo, with undo, and
-  one key to label a whole uniform day.
+- **Labels with checkboxes.** Health, cause, marks and a note beside the photo. Select several in
+  the day grid and label them together, or label a whole uniform day. Every change can be undone,
+  and there are keyboard shortcuts for the common ones.
 - **Compares.** The same time of day one, two, three and seven days earlier, side by side with
   linked zoom, to tell new damage from old.
 - **Gives context.** Sensor readings, doses and logged events for the day, read only from the
   grow's history database.
 - **Exports** the training list as CSV, and scores focus and color steadiness.
 
-| Day grid | Side-by-side comparison |
+| Several labeled at once | Side-by-side comparison |
 |---|---|
 | ![Day grid](docs/images/grid.png) | ![Comparison](docs/images/compare.png) |
 

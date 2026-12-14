@@ -10,11 +10,13 @@ namespace GrowCam.App;
 
 /// <summary>
 /// Renders the main window to a PNG with nobody present:
-/// <c>GrowCam.exe --screenshot out.png [--view main|grid|guide|context|sync|compare] [--index N]</c>.
+/// <c>GrowCam.exe --screenshot out.png [--view main|grid|guide|context|sync|compare]
+/// [--index N] [--select N]</c>.
 /// </summary>
 internal static class Screenshot
 {
-    public static async Task TakeAsync(MainWindow window, MainViewModel model, string file, string view, int index)
+    public static async Task TakeAsync(MainWindow window, MainViewModel model, string file, string view, int index,
+        int select)
     {
         window.WindowStartupLocation = WindowStartupLocation.Manual;
         window.Left = window.Top = -20000; // off every screen
@@ -35,6 +37,10 @@ internal static class Screenshot
             case "compare" when model.Comparisons.Count > 0: model.CompareCommand.Execute(model.Comparisons[0]); break;
             case "main": break;
             default: throw new ArgumentException($"there is nothing to show for --view {view}");
+        }
+        foreach (var photo in model.Photos.Take(select).ToList())
+        {
+            model.ToggleSelect(photo);
         }
         model.Toast = null;
 

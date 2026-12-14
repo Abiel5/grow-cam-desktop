@@ -47,16 +47,16 @@ public sealed class LabelingService
     public static readonly IReadOnlyList<int> CompareDays = [1, 2, 3, 7];
 
     private readonly DataFolder _folder;
-    private readonly Stack<UndoAction> _undo = new();
+    private readonly Stack<UndoStep> _undo = new();
 
     public LabelingService(DataFolder folder) => _folder = folder;
 
-    private abstract record UndoAction(IReadOnlyList<string> PhotoIds);
-
-    private sealed record UndoLabels(IReadOnlyList<long> LabelIds, IReadOnlyList<string> PhotoIds)
-        : UndoAction(PhotoIds);
-
-    private sealed record UndoUsable(string PhotoId, string? Previous) : UndoAction([PhotoId]);
+    // One step: everything a single action changed, so that one undo takes it all back.
+    private sealed record UndoStep(
+        IReadOnlyList<long> Added,
+        IReadOnlyList<LabelRow> Removed,
+        IReadOnlyList<(string PhotoId, string? Previous)> Usable,
+        IReadOnlyList<string> PhotoIds);
 
     public bool CanUndo => _undo.Count > 0;
 
@@ -105,20 +105,92 @@ public sealed class LabelingService
 
     public PhotoView Label(string photoId, LabelKind kind, string value)
     {
-        using var dataset = Dataset.Open(_folder);
-        var photo = Row(dataset, photoId);
-        var id = dataset.Labels.Add(photoId, kind, value);
-        _undo.Push(new UndoLabels([id], [photoId]));
-        return View(dataset, photo);
+        Apply([photoId], kind, value);
+        return Photo(photoId);
     }
 
     public PhotoView SetUsable(string photoId, string? value)
     {
+        SetUsable([photoId], value);
+        return Photo(photoId);
+    }
+
+    /// <summary>
+    /// Gives photos the same label, or with a null value takes that kind of label off. A photo
+    /// that is no longer stressed also loses its stress type. Photos already as asked are left
+    /// alone, and one undo takes back the whole change.
+    /// </summary>
+    /// <returns>The photos that changed.</returns>
+    public IReadOnlyList<string> Apply(IReadOnlyList<string> photoIds, LabelKind kind, string? value)
+    {
+        if (value is not null)
+        {
+            LabelText.CheckValue(kind, value);
+        }
+        var source = photoIds.Count > 1 ? LabelSource.Selected : LabelSource.Single;
+        var added = new List<long>();
+        var removed = new List<LabelRow>();
+        var changed = new List<string>();
+
         using var dataset = Dataset.Open(_folder);
-        var previous = Row(dataset, photoId).Usable;
-        dataset.Photos.SetUsable(photoId, value);
-        _undo.Push(new UndoUsable(photoId, previous));
-        return View(dataset, Row(dataset, photoId));
+        dataset.Labels.InTransaction(() =>
+        {
+            foreach (var id in photoIds)
+            {
+                Row(dataset, id);
+                var current = dataset.Labels.Current(id).GetValueOrDefault(kind);
+                // Old damage that was never marked is already "no".
+                if (current == value || (kind == LabelKind.OldDamage && current is null && value == LabelText.No))
+                {
+                    continue;
+                }
+                if (value is null)
+                {
+                    removed.AddRange(dataset.Labels.Remove(id, kind));
+                }
+                else
+                {
+                    added.Add(dataset.Labels.Add(id, kind, value, source));
+                }
+                if (kind == LabelKind.Health && value != LabelText.Stressed)
+                {
+                    removed.AddRange(dataset.Labels.Remove(id, LabelKind.StressType));
+                }
+                changed.Add(id);
+            }
+        });
+        if (changed.Count > 0)
+        {
+            _undo.Push(new UndoStep(added, removed, [], changed));
+        }
+        return changed;
+    }
+
+    /// <summary>Marks photos as bad or usable, as one step.</summary>
+    /// <returns>The photos that changed.</returns>
+    public IReadOnlyList<string> SetUsable(IReadOnlyList<string> photoIds, string? value)
+    {
+        var previous = new List<(string PhotoId, string? Previous)>();
+        using var dataset = Dataset.Open(_folder);
+        dataset.Labels.InTransaction(() =>
+        {
+            foreach (var id in photoIds)
+            {
+                var usable = Row(dataset, id).Usable;
+                if (usable == value)
+                {
+                    continue;
+                }
+                dataset.Photos.SetUsable(id, value);
+                previous.Add((id, usable));
+            }
+        });
+        var changed = previous.Select(p => p.PhotoId).ToList();
+        if (changed.Count > 0)
+        {
+            _undo.Push(new UndoStep([], [], previous, changed));
+        }
+        return changed;
     }
 
     /// <summary>How many photos labeling a whole day would change.</summary>
@@ -154,7 +226,7 @@ public sealed class LabelingService
         });
         if (ids.Count > 0)
         {
-            _undo.Push(new UndoLabels(ids, photos));
+            _undo.Push(new UndoStep(ids, [], [], photos));
         }
         return ids.Count;
     }
@@ -162,30 +234,30 @@ public sealed class LabelingService
     /// <summary>Takes back the last change and returns the photos it touched.</summary>
     public IReadOnlyList<string> Undo()
     {
-        if (!_undo.TryPeek(out var action))
+        if (!_undo.TryPeek(out var step))
         {
             throw new LabelingConflictException("nothing to undo");
         }
         using (var dataset = Dataset.Open(_folder))
         {
-            switch (action)
+            dataset.Labels.InTransaction(() =>
             {
-                case UndoLabels labels:
-                    dataset.Labels.InTransaction(() =>
-                    {
-                        foreach (var id in labels.LabelIds)
-                        {
-                            dataset.Labels.Delete(id);
-                        }
-                    });
-                    break;
-                case UndoUsable usable:
-                    dataset.Photos.SetUsable(usable.PhotoId, usable.Previous);
-                    break;
-            }
+                foreach (var id in step.Added)
+                {
+                    dataset.Labels.Delete(id);
+                }
+                foreach (var row in step.Removed)
+                {
+                    dataset.Labels.Restore(row);
+                }
+                foreach (var (photoId, usable) in step.Usable)
+                {
+                    dataset.Photos.SetUsable(photoId, usable);
+                }
+            });
         }
         _undo.Pop(); // only now, so a busy database does not lose the step
-        return action.PhotoIds;
+        return step.PhotoIds;
     }
 
     private static IReadOnlyList<Photo> BulkRows(Dataset dataset, string day)

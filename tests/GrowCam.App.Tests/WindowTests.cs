@@ -85,6 +85,48 @@ public sealed class WindowTests : IDisposable
         Key_(Key.Escape);
         Assert.False(model.IsComparing);
 
+        // Enter in the note box saves and gives the keyboard back, so the next key is a command again.
+        var note = (System.Windows.Controls.TextBox)window.FindName("NoteBox");
+        Keyboard.Focus(note);
+        Assert.True(model.IsEditingNote);
+        note.Text = "from the window";
+        note.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.Enter)
+        {
+            RoutedEvent = Keyboard.PreviewKeyDownEvent,
+        });
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Equal((false, false), (model.IsEditingNote, note.IsKeyboardFocused));
+        Assert.Equal("from the window", model.Current!.View.Note);
+
+        Key_(Key.N);
+        await Until(() => note.IsKeyboardFocused);
+        note.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.Escape)
+        {
+            RoutedEvent = Keyboard.PreviewKeyDownEvent,
+        });
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Equal((false, false), (model.IsEditingNote, note.IsKeyboardFocused));
+
+        // A real click on a box: the screen must end up showing what was saved.
+        var box = Find<System.Windows.Controls.CheckBox>(window)
+            .First(c => c.IsVisible && c.DataContext is OptionItem { Value: "healthy" });
+        Assert.True(box.IsChecked); // the H key above labeled this photo
+        Click(box);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.False(box.IsChecked);
+        Assert.Null(model.Current!.View.Health);
+        Click(box);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.True(box.IsChecked);
+        Assert.Equal("healthy", model.Current.View.Health);
+
+        // Selecting in the grid.
+        Key_(Key.G);
+        model.SelectAllCommand.Execute(null);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Equal(model.Photos.Count, model.SelectedCount);
+        Key_(Key.G);
+
         var settings = new SettingsWindow(new SettingsViewModel(model.Settings, null))
         {
             Left = -20000,
@@ -97,6 +139,11 @@ public sealed class WindowTests : IDisposable
         settings.Close();
         window.Close();
     });
+
+    private static void Click(System.Windows.Controls.Primitives.ToggleButton box) =>
+        typeof(System.Windows.Controls.Primitives.ToggleButton)
+            .GetMethod("OnClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(box, null);
 
     private static async Task Until(Func<bool> done)
     {

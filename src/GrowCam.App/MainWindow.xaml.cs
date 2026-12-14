@@ -29,6 +29,12 @@ public partial class MainWindow : Window
             ToastBox.Visibility = Visibility.Collapsed;
         };
         model.PropertyChanged += OnModelChanged;
+        NoteBox.GotKeyboardFocus += (_, _) => model.IsEditingNote = true;
+        NoteBox.LostKeyboardFocus += (_, _) =>
+        {
+            model.CommitNote();
+            model.IsEditingNote = false;
+        };
         model.Sync.Lines.CollectionChanged += (_, _) => SyncScroll.ScrollToEnd();
         GridList.SizeChanged += (_, e) => model.GridColumns = Math.Max(1, (int)(e.NewSize.Width / GridCellWidth));
 
@@ -49,25 +55,67 @@ public partial class MainWindow : Window
                 _toastTimer.Start();
                 break;
             case nameof(MainViewModel.IsEditingNote):
-                if (_model.IsEditingNote)
-                {
-                    Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
-                    {
-                        NoteBox.Focus();
-                        NoteBox.SelectAll();
-                    });
-                }
-                else if (NoteBox.IsKeyboardFocused)
-                {
-                    Keyboard.ClearFocus();
-                    Focus();
-                }
+                FollowNoteEditing();
                 break;
             case nameof(MainViewModel.Comparing):
                 // Loaded only while comparing, so it does not follow the photo in the background.
                 Latest.Photo = _model.IsComparing ? _model.Current : null;
                 break;
         }
+    }
+
+    // Moves the keyboard to match: into the note box after the N key, out of it when editing ends.
+    private void FollowNoteEditing()
+    {
+        if (!_model.IsEditingNote)
+        {
+            if (NoteBox.IsKeyboardFocused)
+            {
+                Keyboard.Focus(Root);
+            }
+        }
+        else if (!NoteBox.IsKeyboardFocused) // a click into the box already has it
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            {
+                if (_model.IsEditingNote)
+                {
+                    NoteBox.Focus();
+                    NoteBox.CaretIndex = NoteBox.Text.Length;
+                }
+            });
+        }
+    }
+
+    // Boxes and buttons do not take focus, so a click outside the note box has to take it away;
+    // that saves the note before the click changes which photo it belongs to.
+    protected override void OnPreviewMouseDown(MouseButtonEventArgs e)
+    {
+        if (NoteBox.IsKeyboardFocusWithin && !NoteBox.IsMouseOver)
+        {
+            Keyboard.Focus(Root);
+        }
+        base.OnPreviewMouseDown(e);
+    }
+
+    // Click selects, shift-click selects a range, double-click opens.
+    private void OnGridPhoto(object sender, MouseButtonEventArgs e)
+    {
+        var photo = (PhotoItem)((FrameworkElement)sender).DataContext;
+        if (e.ClickCount == 2)
+        {
+            _model.ToggleSelect(photo); // takes back what the first click of the pair did
+            _model.OpenPhoto(photo);
+        }
+        else if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0)
+        {
+            _model.SelectRange(photo);
+        }
+        else
+        {
+            _model.ToggleSelect(photo);
+        }
+        e.Handled = true;
     }
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
@@ -102,6 +150,7 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
+        _model.CommitNote();
         if (_model.Sync.IsBusy)
         {
             e.Cancel = MessageBox.Show(this,

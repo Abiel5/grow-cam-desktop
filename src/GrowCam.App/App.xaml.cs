@@ -33,7 +33,9 @@ public partial class App : Application
             try
             {
                 _ = int.TryParse(options.GetValueOrDefault("--index"), out var index);
-                await Screenshot.TakeAsync(window, model, file, options.GetValueOrDefault("--view", "main"), index);
+                _ = int.TryParse(options.GetValueOrDefault("--select"), out var select);
+                await Screenshot.TakeAsync(window, model, file, options.GetValueOrDefault("--view", "main"), index,
+                    select);
                 Shutdown(0);
             }
             catch (Exception error)

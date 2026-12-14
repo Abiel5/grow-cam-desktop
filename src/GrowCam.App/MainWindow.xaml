@@ -4,7 +4,7 @@
         xmlns:vm="clr-namespace:GrowCam.App.ViewModels"
         xmlns:views="clr-namespace:GrowCam.App.Views"
         xmlns:labeling="clr-namespace:GrowCam.Core.Labeling;assembly=GrowCam.Core"
-        Title="Grow cam labeling" Width="1280" Height="880" MinWidth="900" MinHeight="600"
+        Title="Grow cam labeling" Width="1320" Height="880" MinWidth="1000" MinHeight="600"
         WindowStartupLocation="CenterScreen">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="Shown" />
@@ -16,18 +16,37 @@
             <Setter Property="Padding" Value="8,4" />
         </Style>
 
+        <Style x:Key="Section" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Dim}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,12,0,2" />
+        </Style>
+
+        <!-- One box of the label panel. Boxes never take the keyboard, like the buttons. -->
+        <DataTemplate x:Key="Option">
+            <CheckBox Focusable="False" MinHeight="26" IsChecked="{Binding State, Mode=OneWay}"
+                      IsEnabled="{Binding IsEnabled}" Command="{Binding ToggleCommand}">
+                <TextBlock>
+                    <Run x:Name="Words" Text="{Binding Text, Mode=OneWay}" />
+                    <Run Text="{Binding Key, Mode=OneWay}" FontSize="11" Foreground="{StaticResource Dim}" />
+                </TextBlock>
+            </CheckBox>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Value}" Value="healthy">
+                    <Setter TargetName="Words" Property="Foreground" Value="{StaticResource Healthy}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Value}" Value="stressed">
+                    <Setter TargetName="Words" Property="Foreground" Value="{StaticResource Stressed}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Value}" Value="unsure">
+                    <Setter TargetName="Words" Property="Foreground" Value="{StaticResource Unsure}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
         <Style x:Key="DimText" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource Dim}" />
             <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-
-        <Style x:Key="ChipBox" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource Chip}" />
-            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="11" />
-            <Setter Property="Padding" Value="10,2" />
-            <Setter Property="Margin" Value="3,0" />
         </Style>
 
         <!-- The border of a photo shows its health label. -->
@@ -69,7 +88,9 @@
         </Style>
     </Window.Resources>
 
-    <Grid Background="{StaticResource Back}" TextElement.Foreground="{StaticResource Text}">
+    <!-- Focusable, so that the note box can hand the keyboard back to something. -->
+    <Grid x:Name="Root" Focusable="True" FocusVisualStyle="{x:Null}" Background="{StaticResource Back}"
+          TextElement.Foreground="{StaticResource Text}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -101,8 +122,17 @@
                     <Button Content="Settings" Click="OpenSettings" />
                 </StackPanel>
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Current.When}" FontSize="17" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding HeaderTitle}" FontSize="17" FontWeight="SemiBold" />
                     <WrapPanel>
+                        <WrapPanel.Style>
+                            <Style TargetType="WrapPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsGrid}" Value="True">
+                                        <Setter Property="Visibility" Value="Hidden" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </WrapPanel.Style>
                         <TextBlock Style="{StaticResource DimText}" Margin="0,0,14,0">
                             <Run Text="light day" /> <Run Text="{Binding Current.View.LightDay, Mode=OneWay}"
                                                           Foreground="{StaticResource Text}" />
@@ -122,6 +152,72 @@
         </Border>
 
         <DockPanel Grid.Row="1">
+            <!-- Label panel -->
+            <Border DockPanel.Dock="Left" Width="236" Background="{StaticResource Panel}"
+                    BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0" Padding="14,10">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                        <StackPanel.Resources>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Setter Property="Focusable" Value="False" />
+                                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                <Setter Property="Margin" Value="0,4,0,0" />
+                            </Style>
+                        </StackPanel.Resources>
+                        <StackPanel>
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsGrid}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <UniformGrid Columns="2">
+                                <Button Content="← Previous" Margin="0,4,2,0" Command="{Binding PreviousCommand}" />
+                                <Button Content="Next →" Margin="2,4,0,0" Command="{Binding NextCommand}" />
+                            </UniformGrid>
+                            <Button Content="Apply to rest of day (D)" Command="{Binding ApplyDayCommand}"
+                                    ToolTip="Gives the day's unlabeled photos this photo's health label. Asks first." />
+                        </StackPanel>
+                        <UniformGrid Columns="2" Visibility="{Binding IsGrid, Converter={StaticResource Shown}}">
+                            <Button Content="Select all" Margin="0,4,2,0" Command="{Binding SelectAllCommand}" />
+                            <Button Content="Clear" Margin="2,4,0,0" Command="{Binding ClearSelectionCommand}" />
+                        </UniformGrid>
+                        <Button Content="Undo (Z)" Command="{Binding UndoCommand}" />
+                    </StackPanel>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel Margin="0,0,4,0">
+                            <TextBlock Text="{Binding PanelTitle}" FontSize="15" FontWeight="SemiBold"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding PanelHint}" Style="{StaticResource DimText}" FontSize="12"
+                                       TextWrapping="Wrap" Margin="0,2,0,0" />
+
+                            <TextBlock Text="Health" Style="{StaticResource Section}" />
+                            <ItemsControl ItemsSource="{Binding HealthOptions}" ItemTemplate="{StaticResource Option}"
+                                          Focusable="False" />
+
+                            <TextBlock Text="Cause, if stressed" Style="{StaticResource Section}" />
+                            <ItemsControl ItemsSource="{Binding CauseOptions}" ItemTemplate="{StaticResource Option}"
+                                          Focusable="False" />
+
+                            <TextBlock Text="Marks" Style="{StaticResource Section}" />
+                            <ContentControl Content="{Binding OldDamageOption}" Focusable="False"
+                                            ContentTemplate="{StaticResource Option}" />
+                            <ContentControl Content="{Binding BadOption}" Focusable="False"
+                                            ContentTemplate="{StaticResource Option}" />
+
+                            <TextBlock Text="Note" Style="{StaticResource Section}" />
+                            <TextBox x:Name="NoteBox" Height="74" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                                     IsEnabled="{Binding HasTargets}" ToolTip="Enter saves, Esc cancels"
+                                     Text="{Binding NoteText, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
             <!-- Side panel: guide, context or sync -->
             <Border DockPanel.Dock="Right" Width="440" Background="{StaticResource Panel}"
                     BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0" Padding="14,10"
@@ -217,8 +313,6 @@
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid.Style>
                         <Style TargetType="Grid">
@@ -235,46 +329,11 @@
                     </Border>
                     <TextBlock Text="{Binding EmptyText}" Style="{StaticResource DimText}" HorizontalAlignment="Center" />
 
-                    <ItemsControl Grid.Row="1" ItemsSource="{Binding Chips}" HorizontalAlignment="Center"
-                                  Margin="0,8,0,0" MinHeight="24" Focusable="False">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Style="{StaticResource ChipBox}">
-                                    <TextBlock x:Name="Words" Text="{Binding Text}" />
-                                </Border>
-                                <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding Kind}" Value="healthy">
-                                        <Setter TargetName="Words" Property="Foreground" Value="{StaticResource Healthy}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding Kind}" Value="stressed">
-                                        <Setter TargetName="Words" Property="Foreground" Value="{StaticResource Stressed}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding Kind}" Value="bad">
-                                        <Setter TargetName="Words" Property="Foreground" Value="{StaticResource Stressed}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding Kind}" Value="unsure">
-                                        <Setter TargetName="Words" Property="Foreground" Value="{StaticResource Unsure}" />
-                                    </DataTrigger>
-                                </DataTemplate.Triggers>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <TextBlock Grid.Row="1" Style="{StaticResource DimText}" HorizontalAlignment="Center" FontSize="12"
+                               TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"
+                               Text="Scroll to zoom · drag to move · double-click for full size · ← → previous and next" />
 
-                    <TextBox x:Name="NoteBox" Grid.Row="2" Width="460" Margin="0,6,0,0"
-                             Text="{Binding NoteText, UpdateSourceTrigger=PropertyChanged}"
-                             ToolTip="Enter saves, Esc cancels"
-                             Visibility="{Binding IsEditingNote, Converter={StaticResource Shown}}" />
-
-                    <TextBlock Grid.Row="3" Style="{StaticResource DimText}" HorizontalAlignment="Center" FontSize="12"
-                               TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,0"
-                               Text="H healthy   S stressed (then 1 nutrient 2 light 3 heat 4 pest 5 other)   U unsure   B bad photo   O old damage   N note   ← → move   Z undo   D label the day   Y sync   wheel zoom, double-click 100 %" />
-
-                    <ItemsControl Grid.Row="4" ItemsSource="{Binding Comparisons}" HorizontalAlignment="Center"
+                    <ItemsControl Grid.Row="2" ItemsSource="{Binding Comparisons}" HorizontalAlignment="Center"
                                   Margin="0,8,0,0" Height="132" Focusable="False">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -283,12 +342,12 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Button Style="{StaticResource PictureButton}" Margin="5,0" ToolTip="Compare side by side"
+                                <Button Style="{StaticResource PictureButton}" Margin="4,0" ToolTip="Compare side by side"
                                         Command="{Binding DataContext.CompareCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                         CommandParameter="{Binding}">
                                     <StackPanel>
                                         <Border DataContext="{Binding Photo}" Style="{StaticResource HealthBorder}">
-                                            <Image Height="104" Width="139" Stretch="Uniform"
+                                            <Image Height="96" Width="128" Stretch="Uniform"
                                                    views:PhotoImages.Request="{Binding Thumb}" />
                                         </Border>
                                         <TextBlock Text="{Binding Label}" Style="{StaticResource DimText}" FontSize="12"
@@ -330,18 +389,34 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Style="{StaticResource PictureButton}" Margin="4"
-                                                Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                CommandParameter="{Binding}">
+                                        <Border Margin="2" Padding="4" CornerRadius="6" Cursor="Hand"
+                                                MouseLeftButtonDown="OnGridPhoto">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="Transparent" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                            <Setter Property="Background" Value="#2F5C85" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
                                             <StackPanel>
-                                                <Border Style="{StaticResource HealthBorder}">
-                                                    <Image Height="150" Stretch="Uniform" Style="{StaticResource Dimmed}"
-                                                           views:PhotoImages.Request="{Binding Thumb}" />
-                                                </Border>
+                                                <Grid>
+                                                    <Border Style="{StaticResource HealthBorder}">
+                                                        <Image Height="140" Stretch="Uniform"
+                                                               Style="{StaticResource Dimmed}"
+                                                               views:PhotoImages.Request="{Binding Thumb}" />
+                                                    </Border>
+                                                    <CheckBox IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                              IsHitTestVisible="False" Focusable="False" Margin="8,4"
+                                                              HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                              MinWidth="0" />
+                                                </Grid>
                                                 <TextBlock Text="{Binding Caption}" Style="{StaticResource DimText}"
                                                            FontSize="12" HorizontalAlignment="Center" />
                                             </StackPanel>
-                                        </Button>
+                                        </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

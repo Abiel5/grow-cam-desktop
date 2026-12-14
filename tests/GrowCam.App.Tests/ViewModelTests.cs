@@ -112,7 +112,7 @@ public sealed class LabelingScreenTests : ViewModelTestBase
         Press(model, AppKey.Bad);
         Assert.Equal(("b", 2), (model.Current!.PhotoId, model.Left));
         Press(model, AppKey.Previous);
-        Assert.Contains(model.Chips, chip => chip.Text == "bad photo");
+        Assert.True(model.BadOption.State);
         Press(model, AppKey.Bad); // a second press removes the mark and stays
         Assert.Equal(("a", false, 3), (model.Current!.PhotoId, model.Current.IsBad, model.Left));
     }
@@ -132,18 +132,24 @@ public sealed class LabelingScreenTests : ViewModelTestBase
         model.SaveNote();
         Assert.False(model.IsEditingNote);
         Assert.Equal("tip burn", Stored("a").Note);
-        Assert.Contains(model.Chips, chip => chip.Text == "note: tip burn");
+        Assert.Equal("tip burn", model.NoteText);
     }
 
     [Fact]
-    public void AnEmptyNoteIsNotSavedAndEscapeCancels()
+    public void AnEmptyNoteIsNotSavedAndEscapeDropsWhatWasTyped()
     {
         var model = Open();
         Press(model, AppKey.Note);
         model.SaveNote();
-        Assert.True(model.IsEditingNote);
+        Assert.False(model.IsEditingNote);
+        Assert.Null(Stored("a").Note);
+
+        Press(model, AppKey.Note);
+        model.NoteText = "never mind";
         Press(model, AppKey.Escape);
         Assert.False(model.IsEditingNote);
+        Assert.Equal("", model.NoteText);
+        Press(model, AppKey.Next);
         Assert.Null(Stored("a").Note);
     }
 
@@ -175,7 +181,7 @@ public sealed class LabelingScreenTests : ViewModelTestBase
     {
         var model = Open();
         Press(model, AppKey.LabelDay);
-        Assert.Contains("choose a label first", model.Toast!.Text);
+        Assert.Contains("choose healthy, stressed or unsure first", model.Toast!.Text);
         Assert.Empty(Dialogs.Asked);
 
         Press(model, AppKey.Healthy);
@@ -227,7 +233,7 @@ public sealed class LabelingScreenTests : ViewModelTestBase
         Press(model, AppKey.Grid);
         model.GridColumns = 2;
         Assert.Equal([2, 1], model.GridRows.Select(row => row.Length));
-        model.SelectCommand.Execute(model.Photos[2]);
+        model.OpenPhoto(model.Photos[2]);
         Assert.False(model.IsGrid);
         Assert.Equal("c", model.Current!.PhotoId);
     }
@@ -300,6 +306,217 @@ public sealed class LabelingScreenTests : ViewModelTestBase
         model.Open();
         Assert.Contains("internal disk", model.Problem);
         Assert.Empty(Directory.EnumerateFileSystemEntries(Data.Root));
+    }
+}
+
+public sealed class CheckBoxTests : ViewModelTestBase
+{
+    private static void Tick(OptionItem option) => option.ToggleCommand.Execute(null);
+
+    private static OptionItem Health(MainViewModel model, string value) =>
+        model.HealthOptions.Single(o => o.Value == value);
+
+    private static OptionItem Cause(MainViewModel model, string value) =>
+        model.CauseOptions.Single(o => o.Value == value);
+
+    [Fact]
+    public void TickingLabelsThePhotoAndStaysOnIt()
+    {
+        var model = Open();
+        Tick(Health(model, "healthy"));
+        Assert.Equal(("a", "healthy", 2), (model.Current!.PhotoId, Stored("a").Health, model.Left));
+        Assert.True(Health(model, "healthy").State);
+
+        Tick(Health(model, "unsure")); // one health label at a time
+        Assert.False(Health(model, "healthy").State);
+        Assert.True(Health(model, "unsure").State);
+    }
+
+    [Fact]
+    public void UntickingTakesTheLabelOff()
+    {
+        var model = Open();
+        Tick(Health(model, "healthy"));
+        Tick(Health(model, "healthy"));
+        Assert.Null(Stored("a").Health);
+        Assert.Equal(3, model.Left);
+        Press(model, AppKey.Undo);
+        Assert.Equal("healthy", Stored("a").Health);
+    }
+
+    [Fact]
+    public void CausesAreForStressedPhotosOnly()
+    {
+        var model = Open();
+        Assert.All(model.CauseOptions, o => Assert.False(o.IsEnabled));
+        Tick(Health(model, "stressed"));
+        Assert.All(model.CauseOptions, o => Assert.True(o.IsEnabled));
+        Tick(Cause(model, "heat"));
+        Assert.Equal("heat", Stored("a").StressType);
+        Tick(Cause(model, "heat"));
+        Assert.Null(Stored("a").StressType);
+        Tick(Cause(model, "pest"));
+        Tick(Health(model, "healthy"));
+        Assert.Null(Stored("a").StressType);
+        Assert.All(model.CauseOptions, o => Assert.False(o.State));
+    }
+
+    [Fact]
+    public void MarksTickAndUntick()
+    {
+        var model = Open();
+        Tick(model.OldDamageOption);
+        Tick(model.BadOption);
+        Assert.Equal((true, "bad", "a"), (Stored("a").OldDamage, Stored("a").Usable, model.Current!.PhotoId));
+        Tick(model.BadOption);
+        Tick(model.OldDamageOption);
+        Assert.Equal((false, null), (Stored("a").OldDamage, Stored("a").Usable));
+    }
+
+    [Fact]
+    public void TheBoxesAreOffWhenThereIsNothingToLabel()
+    {
+        var model = new MainViewModel(Services, new AppSettings(Data.Root));
+        model.Open();
+        Assert.False(model.HasTargets);
+        Assert.All(model.HealthOptions, o => Assert.False(o.IsEnabled));
+    }
+
+    [Fact]
+    public void SelectedPhotosGetTheSameLabelAsOneStep()
+    {
+        var model = Open();
+        Press(model, AppKey.Grid);
+        Assert.Equal(("No photos selected", false), (model.PanelTitle, model.HasTargets));
+        model.ToggleSelect(model.Photos[0]);
+        model.ToggleSelect(model.Photos[2]);
+        Assert.Equal("Label 2 selected photos", model.PanelTitle);
+
+        Tick(Health(model, "healthy"));
+        Assert.Equal(("healthy", null, "healthy"), (Stored("a").Health, Stored("b").Health, Stored("c").Health));
+        Assert.Equal("healthy", model.Photos[0].State);
+        Assert.Equal(1, model.Left);
+        Assert.Empty(Dialogs.Asked);
+        Assert.Equal(2, model.SelectedCount); // still selected, for a second box
+
+        Tick(model.OldDamageOption);
+        Assert.True(Stored("c").OldDamage);
+
+        Press(model, AppKey.Undo, AppKey.Undo);
+        Assert.Equal((null, null), (Stored("a").Health, Stored("c").Health));
+        Assert.Equal(2, model.SelectedCount);
+    }
+
+    [Fact]
+    public void ABoxIsMixedWhenSelectedPhotosDiffer()
+    {
+        var model = Open();
+        Tick(Health(model, "stressed"));
+        Press(model, AppKey.Grid);
+        model.SelectAllCommand.Execute(null);
+        Assert.Null(Health(model, "stressed").State);
+        Assert.False(Health(model, "healthy").State);
+    }
+
+    [Fact]
+    public void ChangingLabelsThatDifferIsAskedFirst()
+    {
+        var model = Open();
+        Tick(Health(model, "stressed"));
+        Press(model, AppKey.Grid);
+        model.SelectAllCommand.Execute(null);
+
+        Dialogs.Answer = false;
+        Tick(Health(model, "healthy"));
+        Assert.Contains("1 of the 3 selected photos", Assert.Single(Dialogs.Asked));
+        Assert.Equal(("stressed", null), (Stored("a").Health, Stored("b").Health));
+
+        Dialogs.Answer = true;
+        Tick(Health(model, "healthy"));
+        Assert.Equal(("healthy", "healthy", "healthy"), (Stored("a").Health, Stored("b").Health, Stored("c").Health));
+    }
+
+    [Fact]
+    public void ACauseGoesToTheStressedPhotosOfASelection()
+    {
+        var model = Open();
+        Tick(Health(model, "stressed"));
+        Press(model, AppKey.Grid);
+        model.SelectAllCommand.Execute(null);
+        Tick(Cause(model, "light"));
+        Assert.Equal(("light", null), (Stored("a").StressType, Stored("b").StressType));
+        Assert.True(Cause(model, "light").State);
+    }
+
+    [Fact]
+    public void ShiftClickSelectsARangeAndEscapeClearsIt()
+    {
+        var model = Open("a", "b", "c", "d");
+        Press(model, AppKey.Grid);
+        model.ToggleSelect(model.Photos[1]);
+        model.SelectRange(model.Photos[3]);
+        Assert.Equal([false, true, true, true], model.Photos.Select(p => p.IsSelected));
+        Press(model, AppKey.Escape);
+        Assert.Equal(0, model.SelectedCount);
+    }
+
+    [Fact]
+    public void KeysInTheGridActOnTheSelectionNotOnAHiddenPhoto()
+    {
+        var model = Open();
+        Press(model, AppKey.Grid);
+        Press(model, AppKey.Healthy, AppKey.Bad, AppKey.Next, AppKey.LabelDay);
+        Assert.Equal((null, null), (Stored("a").Health, Stored("a").Usable));
+        Assert.Equal(0, model.Index);
+
+        model.ToggleSelect(model.Photos[1]);
+        Press(model, AppKey.Stressed, AppKey.Type1);
+        Assert.Equal(("stressed", "nutrient"), (Stored("b").Health, Stored("b").StressType));
+        Assert.Null(Stored("a").Health);
+    }
+
+    [Fact]
+    public void ATypedNoteIsSavedWhenMovingOn()
+    {
+        var model = Open();
+        model.NoteText = "droopy";
+        model.NextCommand.Execute(null);
+        Assert.Equal("droopy", Stored("a").Note);
+        Assert.Equal("", model.NoteText);
+        model.PreviousCommand.Execute(null);
+        Assert.Equal("droopy", model.NoteText);
+        model.NoteText = "";
+        model.SaveNote();
+        Assert.Null(Stored("a").Note);
+    }
+
+    [Fact]
+    public void ANoteCanBeGivenToTheSelection()
+    {
+        var model = Open();
+        model.NoteText = "first";
+        Press(model, AppKey.Grid);
+        model.SelectAllCommand.Execute(null);
+        Assert.Equal("", model.NoteText);
+        Assert.Contains("different notes", model.PanelHint);
+        model.NoteText = "after topping";
+        model.ClearSelectionCommand.Execute(null); // saved for the photos it was typed for
+        Assert.Equal(["after topping", "after topping", "after topping"],
+            new[] { "a", "b", "c" }.Select(id => Stored(id).Note ?? ""));
+    }
+}
+
+public sealed class UndoListTests : ViewModelTestBase
+{
+    [Fact]
+    public void UndoAfterTheListWasReadAgainGoesToThePhoto()
+    {
+        var model = Open();
+        Press(model, AppKey.Healthy);
+        model.Filter = PhotoFilter.LikelyDark; // "a" is not in this list
+        model.Filter = PhotoFilter.NeedsLabel;
+        Press(model, AppKey.Undo);
+        Assert.Equal(("a", 3), (model.Current!.PhotoId, model.Left));
     }
 }
 

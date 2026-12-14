@@ -9,7 +9,8 @@ The camera code is in the `grow-cam` repository. The two share data formats, not
 
 - `src/GrowCam.Core` — all rules, no UI (`Data`, `Ingest`, `Sync`, `Labeling`, `Context`, `Imaging`, ...)
 - `src/GrowCam.Cli` — `growcam`
-- `src/GrowCam.App` — WPF; logic in `ViewModels`, views only draw and forward keys
+- `src/GrowCam.App` — WPF; logic in `ViewModels`, views only draw and forward input. Buttons and
+  checkboxes never take keyboard focus, so the shortcut keys keep working
 - `tests/` — xUnit; `tests/golden` is reference data recorded from the earlier Python tools
 - `docs/` — runbook, CLI, data model (the schema is defined here), architecture
 

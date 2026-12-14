@@ -28,19 +28,40 @@ database and lists the gaps. From the command line: `growcam sync --dry-run`, th
 
 ## Label
 
+Tick the boxes in the panel on the left. Each tick is saved at once; unticking takes the label off.
+
+- **Health:** healthy, stressed or unsure, one at a time.
+- **Cause:** open once a photo is stressed. Optional.
+- **Marks:** old damage, bad photo.
+- **Note:** type and press Enter, or just click elsewhere. Empty it to remove the note.
+
+**Previous** and **Next** move between photos. **Apply to rest of day** gives the day's unlabeled
+photos this photo's health label, after asking. **Undo** takes back the last change.
+
+### Several at once
+
+Press **Grid**, click the photos to select them (shift-click for a range, or **Select all**), then
+tick. All the selected photos get the label as one step, so one **Undo** takes it back. A box shows
+a mixed mark when the selected photos differ, and you are asked before a different health label is
+replaced. Double-click a photo to open it.
+
+### Looking closer
+
+Mouse wheel zooms, dragging pans, a double click switches between the whole photo and 100 %. Click a
+photo in the strip under it to compare side by side.
+
+### Keys, if you prefer
+
 | Key | |
 |---|---|
 | `H` / `U` | healthy / unsure, and move on |
-| `S`, then `1`-`5` | stressed: nutrient, light, heat, pest, other |
-| `B` | bad photo (press again to take it back) |
-| `O`, `N` | old damage, note |
+| `S`, then `1`-`5` | stressed, then the cause |
+| `B`, `O`, `N` | bad photo, old damage, note |
 | `←` `→`, space | move |
-| `Z` | undo |
-| `D` | give the last chosen label to the rest of the day (asks first) |
+| `Z`, `D` | undo, apply to the rest of the day |
 | `G`, `?`, `I`, `Y` | day grid, labeling guide, context, sync |
 
-Mouse wheel zooms, dragging pans, a double click switches between the whole photo and 100 %.
-Click a photo in the strip to compare side by side.
+In the grid the label keys act on the selected photos.
 
 ## The earlier Python tools
 

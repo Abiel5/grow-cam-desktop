@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS labels (
     kind       TEXT NOT NULL,           -- 'health', 'stress_type', 'old_damage', 'note'
     value      TEXT NOT NULL,
     labeled_ts REAL NOT NULL,
-    source     TEXT NOT NULL            -- 'single' or 'bulk_day'
+    source     TEXT NOT NULL            -- 'single', 'bulk_day' or 'selected'
 );
 
 CREATE VIEW IF NOT EXISTS current_labels AS
@@ -69,7 +69,10 @@ CREATE VIEW IF NOT EXISTS current_labels AS
                         WHERE photo_id = l.photo_id AND kind = l.kind);
 ```
 
-Labels are only added, so history is kept; read them through `current_labels`.
+Relabeling adds a row, so history is kept; read labels through `current_labels`. Taking a label
+off (unticking it, or undo) deletes its rows. A photo that stops being `stressed` loses its
+`stress_type`. `source` is `single` for one photo, `selected` for several picked by hand and
+`bulk_day` for a whole light day.
 
 | Kind | Values |
 |---|---|

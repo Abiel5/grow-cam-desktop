@@ -211,6 +211,81 @@ public sealed class UndoTests : LabelingTestBase
     public void NothingToUndo() => Assert.Throws<LabelingConflictException>(() => Service.Undo());
 }
 
+public sealed class ApplyTests : LabelingTestBase
+{
+    public ApplyTests()
+    {
+        Add("a");
+        Add("b", hours: 1);
+        Add("c", hours: 2);
+        Start();
+    }
+
+    private string All() => string.Join(" ", new[] { "a", "b", "c" }.Select(id => Health(id) ?? "-"));
+
+    [Fact]
+    public void SeveralPhotosAreOneStepAndAreMarkedAsSelected()
+    {
+        Service.Label("c", LabelKind.Health, "stressed");
+        Assert.Equal(["a", "b", "c"], Service.Apply(["a", "b", "c"], LabelKind.Health, "healthy"));
+        Assert.Equal("healthy healthy healthy", All());
+        Assert.Equal("selected", Source("a"));
+        Service.Undo();
+        Assert.Equal("- - stressed", All());
+    }
+
+    [Fact]
+    public void PhotosAlreadyAsAskedAreLeftAlone()
+    {
+        Service.Label("a", LabelKind.Health, "healthy");
+        Assert.Equal(["b"], Service.Apply(["a", "b"], LabelKind.Health, "healthy"));
+        Assert.Equal("single", Source("a"));
+        Assert.Empty(Service.Apply(["a", "b"], LabelKind.Health, "healthy"));
+        Assert.Empty(Service.Apply(["a"], LabelKind.OldDamage, "no"));
+    }
+
+    [Fact]
+    public void ALabelCanBeTakenOffAndPutBackByUndo()
+    {
+        Service.Label("a", LabelKind.Health, "stressed");
+        Service.Label("a", LabelKind.StressType, "heat");
+        Service.Apply(["a"], LabelKind.Health, null);
+        Assert.Null(Health("a"));
+        Assert.Null(Service.Photo("a").StressType);
+        Assert.Contains("a", Ids());
+        Service.Undo();
+        Assert.Equal(("stressed", "heat"), (Health("a"), Service.Photo("a").StressType));
+    }
+
+    [Fact]
+    public void APhotoThatIsNoLongerStressedLosesItsCause()
+    {
+        Service.Label("a", LabelKind.Health, "stressed");
+        Service.Label("a", LabelKind.StressType, "pest");
+        Service.Label("a", LabelKind.Health, "healthy");
+        Assert.Null(Service.Photo("a").StressType);
+        Service.Undo();
+        Assert.Equal(("stressed", "pest"), (Health("a"), Service.Photo("a").StressType));
+    }
+
+    [Fact]
+    public void BadMarksOnSeveralPhotosUndoTogether()
+    {
+        Service.SetUsable(["a", "b"], "bad");
+        Assert.Equal(["c"], Ids());
+        Service.Undo();
+        Assert.Equal(["a", "b", "c"], Ids());
+    }
+
+    [Fact]
+    public void AnUnknownPhotoChangesNothing()
+    {
+        Assert.Throws<GrowCamException>(() => Service.Apply(["a", "nope"], LabelKind.Health, "healthy"));
+        Assert.Null(Health("a"));
+        Assert.False(Service.CanUndo);
+    }
+}
+
 public sealed class CompareTests : LabelingTestBase
 {
     [Fact]
