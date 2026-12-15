@@ -17,6 +17,7 @@ C# on .NET 10: a class library, a command-line tool and a WPF app.
 - **Syncs safely.** A photo is deleted from the Pi only after the copy on the PC has the same
   SHA-256. An interrupted run can simply be run again. A file that differs from one already
   archived stops the run before anything is copied or deleted.
+- **Boxes.** Drag on a photo to mark where the stress or old damage is.
 - **Labels with checkboxes.** Health, cause, marks and a note beside the photo. Select several in
   the day grid and label them together, or label a whole uniform day. Finished photos move to
   a separate **Labeled** view, every change can be undone, and there are keyboard shortcuts.

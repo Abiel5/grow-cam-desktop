@@ -26,7 +26,7 @@ public static class Ingester
     }
 
     /// <summary>
-    /// Recreates the photos table from the archive, keeping labels and "usable" marks. It runs as
+    /// Recreates the photos table from the archive, keeping labels, boxes and "usable" marks. It runs as
     /// one transaction, so an interrupted rebuild leaves everything as it was.
     /// </summary>
     public static IngestResult Rebuild(DataFolder folder)
@@ -47,7 +47,8 @@ public static class Ingester
         }
 
         var orphans = connection.Query(
-            "SELECT DISTINCT photo_id FROM labels WHERE photo_id NOT IN (SELECT photo_id FROM photos)",
+            "SELECT photo_id FROM (SELECT photo_id FROM labels UNION SELECT photo_id FROM boxes) "
+            + "WHERE photo_id NOT IN (SELECT photo_id FROM photos)",
             reader => reader.Text("photo_id"));
         transaction.Commit();
 

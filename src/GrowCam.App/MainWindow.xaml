@@ -363,12 +363,13 @@
                     </Grid.Style>
 
                     <Border DataContext="{Binding Current}" Style="{StaticResource HealthBorder}">
-                        <views:ZoomableImage Photo="{Binding}" Style="{StaticResource Dimmed}" />
+                        <views:ZoomableImage x:Name="MainPhoto" Photo="{Binding}" Boxes="{Binding View.Boxes}"
+                                             CanEdit="True" Style="{StaticResource Dimmed}" />
                     </Border>
 
                     <TextBlock Grid.Row="1" Style="{StaticResource DimText}" HorizontalAlignment="Center" FontSize="12"
                                TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"
-                               Text="Scroll to zoom · drag to move · double-click for full size · ← → previous and next" />
+                               Text="Scroll to zoom · drag to move · double-click for full size · ← → previous and next&#x0a;Right-drag or Shift-drag to box stress · add Ctrl for old damage · right-click a box to remove it" />
 
                     <ItemsControl Grid.Row="2" ItemsSource="{Binding Comparisons}" HorizontalAlignment="Center"
                                   Margin="0,8,0,0" Height="132" Focusable="False">
@@ -489,8 +490,10 @@
                     <Run Text="{Binding Current.When, Mode=OneWay}" Foreground="{StaticResource Dim}" />
                 </TextBlock>
             </DockPanel>
-            <views:ZoomableImage x:Name="Earlier" Grid.Row="1" Margin="4" Photo="{Binding Comparing.Photo}" />
-            <views:ZoomableImage x:Name="Latest" Grid.Row="1" Grid.Column="1" Margin="4" />
+            <views:ZoomableImage x:Name="Earlier" Grid.Row="1" Margin="4" Photo="{Binding Comparing.Photo}"
+                                 Boxes="{Binding Comparing.Photo.View.Boxes}" />
+            <views:ZoomableImage x:Name="Latest" Grid.Row="1" Grid.Column="1" Margin="4"
+                                 Boxes="{Binding Current.View.Boxes}" />
         </Grid>
 
         <!-- Nothing to work with: the drive is missing, or the database cannot be used -->

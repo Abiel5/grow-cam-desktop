@@ -30,7 +30,10 @@ database and lists the gaps. From the command line: `growcam sync --dry-run`, th
 
 Tick the boxes in the panel on the left. Each tick is saved at once; unticking takes the label off.
 
-The two buttons at the top of the panel are the buckets: **To label** and **Labeled**. Ticking
+The two buttons at the top of the panel are the buckets: **To label** and **Labeled**. **Labeled**
+opens the finished photos as a grid, newest first. To relabel, double-click a photo, change it and
+press `Esc` to return to the grid, or select several in the grid and tick. In a photo opened this
+way, `→` goes to the next older one. Ticking
 healthy, unsure, bad photo or a cause moves the photo to **Labeled** at once, so set old damage and
 the note first. A stressed photo waits for its cause, or for **Next** (in the grid, **Done**).
 **Undo** brings the last one back. To change an old label, open **Labeled** and tick again.
@@ -42,6 +45,23 @@ the note first. A stressed photo waits for its cause, or for **Next** (in the gr
 
 **Previous** and **Next** move between photos. **Apply to rest of day** gives the day's unlabeled
 photos this photo's health label, after asking. **Undo** takes back the last change.
+
+### Boxes
+
+Mark **where** the problem is, on the photo itself:
+
+| Mouse | |
+|---|---|
+| Right-drag, or Shift-drag | box a stressed part (solid red) |
+| Ctrl + right-drag, or Ctrl + Shift-drag | box old damage (dashed yellow) |
+| Right-click a box | remove it |
+
+A stress box marks the photo stressed, and an old damage box ticks **Old damage**. The photo stays
+up so you can draw more, then press `1`-`5` for a cause or **Next**. Removing a box leaves the
+labels alone. Changing a photo from stressed to healthy or unsure removes its stress boxes, and
+unticking **Old damage** removes those boxes; **Undo** brings them back.
+
+Boxes are drawn on the large photo only, not in the grid. The side-by-side comparison shows them.
 
 ### Several at once
 
@@ -70,8 +90,13 @@ In the grid the label keys act on the selected photos.
 
 ## The earlier Python tools
 
-They are retired and kept in `grow-cam\pc\` for reference. They write the same `dataset.db`, so if one is
-ever run, close the app and `growcam` first.
+They are retired and kept in `grow-cam\pc\` for reference. They only know version 1 of `dataset.db`,
+which has no boxes, so do not run them on an upgraded dataset.
+
+## Upgrading the dataset
+
+A newer version of the app upgrades `dataset.db` the first time it opens it. The database as it was
+is saved first as `backups\before-upgrade-from-v1.db`, which is never pruned.
 
 ## Focus and color
 

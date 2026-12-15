@@ -32,7 +32,20 @@ public enum LabelSource
 /// <summary>A label row as stored, so that a removed label can be put back.</summary>
 public sealed record LabelRow(long Id, string PhotoId, string Kind, string Value, double LabeledTs, string Source);
 
-/// <summary>The words stored in the labels and photos tables.</summary>
+/// <summary>What a box on a photo marks.</summary>
+public enum BoxKind
+{
+    Stressed,
+    OldDamage,
+}
+
+/// <summary>A rectangle in pixels of the full photo.</summary>
+public readonly record struct BoxArea(int X, int Y, int Width, int Height);
+
+/// <summary>A box as stored.</summary>
+public sealed record PhotoBox(long Id, string PhotoId, BoxKind Kind, BoxArea Area, double CreatedTs);
+
+/// <summary>The words stored in the labels, boxes and photos tables.</summary>
 public static class LabelText
 {
     public const string Healthy = "healthy";
@@ -52,6 +65,20 @@ public static class LabelText
         LabelKind.OldDamage => "old_damage",
         LabelKind.Note => "note",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    public static string ToText(this BoxKind kind) => kind switch
+    {
+        BoxKind.Stressed => "stressed",
+        BoxKind.OldDamage => "old_damage",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    public static BoxKind ParseBoxKind(string text) => text switch
+    {
+        "stressed" => BoxKind.Stressed,
+        "old_damage" => BoxKind.OldDamage,
+        _ => throw new GrowCamException($"unknown box kind '{text}'"),
     };
 
     public static string ToText(this LabelSource source) => source switch

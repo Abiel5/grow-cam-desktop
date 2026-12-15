@@ -2,20 +2,35 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using GrowCam.App.ViewModels;
+using GrowCam.Core.Data;
 
 namespace GrowCam.App.Views;
 
 /// <summary>
 /// A photo that fits its space, zooms with the mouse wheel, pans by dragging and toggles between
 /// "fit" and 100 % on a double click. It shows the reduced copy and loads the full photo only
-/// when zoomed past what the copy can show.
+/// when zoomed past what the copy can show. It also shows the photo's boxes. When
+/// <see cref="CanEdit"/> is set, a right-drag or Shift-drag draws one and a right-click on a box
+/// asks for it to be removed; with Ctrl held the drawn box is for old damage.
 /// </summary>
 public sealed class ZoomableImage : Border
 {
     public static readonly DependencyProperty PhotoProperty = DependencyProperty.Register(
         nameof(Photo), typeof(PhotoItem), typeof(ZoomableImage),
         new PropertyMetadata(null, (target, _) => ((ZoomableImage)target).Show()));
+
+    public static readonly DependencyProperty BoxesProperty = DependencyProperty.Register(
+        nameof(Boxes), typeof(IReadOnlyList<PhotoBox>), typeof(ZoomableImage),
+        new PropertyMetadata(null, (target, _) => ((ZoomableImage)target).PlaceBoxes()));
+
+    private const double SmallestDrag = 6; // view units; anything shorter is a click
+
+    private readonly Canvas _overlay = new() { IsHitTestVisible = false };
+    private Point? _boxStart;
+    private Point _boxEnd;
+    private bool _boxForOldDamage;
 
     private readonly Image _image = new() { Stretch = Stretch.Fill };
     private readonly Canvas _canvas = new() { ClipToBounds = true, Background = Brushes.Black };
@@ -29,6 +44,7 @@ public sealed class ZoomableImage : Border
         RenderOptions.SetBitmapScalingMode(_image, BitmapScalingMode.HighQuality);
         _image.RenderTransform = _transform;
         _canvas.Children.Add(_image);
+        _canvas.Children.Add(_overlay);
         Child = _canvas;
         _canvas.SizeChanged += (_, e) =>
         {
@@ -39,8 +55,132 @@ public sealed class ZoomableImage : Border
         _canvas.MouseWheel += OnWheel;
         _canvas.MouseLeftButtonDown += OnDown;
         _canvas.MouseMove += OnMove;
-        _canvas.MouseLeftButtonUp += (_, _) => _canvas.ReleaseMouseCapture();
-        _canvas.LostMouseCapture += (_, _) => _drag = null;
+        _canvas.MouseLeftButtonUp += OnUp;
+        _canvas.MouseRightButtonDown += OnRightDown;
+        _canvas.MouseRightButtonUp += OnUp;
+        _canvas.LostMouseCapture += (_, _) =>
+        {
+            _drag = null;
+            if (_boxStart is not null)
+            {
+                _boxStart = null;
+                PlaceBoxes();
+            }
+        };
+    }
+
+    public IReadOnlyList<PhotoBox>? Boxes
+    {
+        get => (IReadOnlyList<PhotoBox>?)GetValue(BoxesProperty);
+        set => SetValue(BoxesProperty, value);
+    }
+
+    /// <summary>Whether boxes can be drawn and removed here.</summary>
+    public bool CanEdit { get; set; }
+
+    /// <summary>A box was drawn, in pixels of the full photo; the flag says it marks old damage.</summary>
+    public event Action<BoxArea, bool>? BoxDrawn;
+
+    /// <summary>A box was right-clicked.</summary>
+    public event Action<PhotoBox>? BoxClicked;
+
+    /// <summary>The rectangles on screen, the one being drawn last.</summary>
+    internal IReadOnlyList<Rectangle> Outlines => [.. _overlay.Children.OfType<Rectangle>()];
+
+    /// <summary>Starts a box at a point of the view.</summary>
+    internal bool BeginBox(Point at, bool oldDamage)
+    {
+        if (!CanEdit || _image.Source is null)
+        {
+            return false;
+        }
+        _boxStart = _boxEnd = at;
+        _boxForOldDamage = oldDamage;
+        return true;
+    }
+
+    internal void DragBox(Point at)
+    {
+        if (_boxStart is not null)
+        {
+            _boxEnd = at;
+            PlaceBoxes();
+        }
+    }
+
+    /// <summary>Finishes the box. A drag draws one; a click removes the box under it.</summary>
+    internal void EndBox()
+    {
+        if (_boxStart is not { } start)
+        {
+            return;
+        }
+        _boxStart = null;
+        if (Math.Abs(_boxEnd.X - start.X) < SmallestDrag || Math.Abs(_boxEnd.Y - start.Y) < SmallestDrag)
+        {
+            PlaceBoxes();
+            var (x, y) = ToPhoto(start);
+            // The smallest one, so that a box inside another can still be reached.
+            var hit = Boxes?
+                .Where(b => x >= b.Area.X && x <= b.Area.X + b.Area.Width
+                            && y >= b.Area.Y && y <= b.Area.Y + b.Area.Height)
+                .MinBy(b => (long)b.Area.Width * b.Area.Height);
+            if (hit is not null)
+            {
+                BoxClicked?.Invoke(hit);
+            }
+            return;
+        }
+        var (x1, y1) = ToPhoto(start);
+        var (x2, y2) = ToPhoto(_boxEnd);
+        var left = (int)Math.Floor(Math.Clamp(Math.Min(x1, x2), 0, _zoom.ImageWidth));
+        var top = (int)Math.Floor(Math.Clamp(Math.Min(y1, y2), 0, _zoom.ImageHeight));
+        var right = (int)Math.Ceiling(Math.Clamp(Math.Max(x1, x2), 0, _zoom.ImageWidth));
+        var bottom = (int)Math.Ceiling(Math.Clamp(Math.Max(y1, y2), 0, _zoom.ImageHeight));
+        PlaceBoxes();
+        if (right > left && bottom > top)
+        {
+            BoxDrawn?.Invoke(new BoxArea(left, top, right - left, bottom - top), _boxForOldDamage);
+        }
+    }
+
+    private (double X, double Y) ToPhoto(Point at) =>
+        ((at.X - _zoom.OffsetX) / _zoom.Scale, (at.Y - _zoom.OffsetY) / _zoom.Scale);
+
+    // Boxes are placed in view units, so that their outline stays as thick at any zoom.
+    private void PlaceBoxes()
+    {
+        _overlay.Children.Clear();
+        if (_image.Source is null)
+        {
+            return;
+        }
+        foreach (var box in Boxes ?? [])
+        {
+            AddOutline(_zoom.OffsetX + box.Area.X * _zoom.Scale, _zoom.OffsetY + box.Area.Y * _zoom.Scale,
+                box.Area.Width * _zoom.Scale, box.Area.Height * _zoom.Scale, box.Kind == BoxKind.OldDamage);
+        }
+        if (_boxStart is { } start)
+        {
+            AddOutline(Math.Min(start.X, _boxEnd.X), Math.Min(start.Y, _boxEnd.Y),
+                Math.Abs(_boxEnd.X - start.X), Math.Abs(_boxEnd.Y - start.Y), _boxForOldDamage);
+        }
+    }
+
+    private void AddOutline(double x, double y, double width, double height, bool oldDamage)
+    {
+        var outline = new Rectangle
+        {
+            Width = width,
+            Height = height,
+            StrokeThickness = 2,
+            Stroke = TryFindResource(oldDamage ? "Unsure" : "Stressed") as Brush
+                     ?? (oldDamage ? Brushes.Gold : Brushes.Red),
+            StrokeDashArray = oldDamage ? [4, 2] : null,
+        };
+        Canvas.SetLeft(outline, x);
+        Canvas.SetTop(outline, y);
+        _overlay.Children.Add(outline);
     }
 
     public PhotoItem? Photo
@@ -77,7 +217,9 @@ public sealed class ZoomableImage : Border
         var photo = Photo;
         _image.Source = null;
         _fullRequested = false;
+        _boxStart = null;
         Framing = null;
+        PlaceBoxes();
         if (photo is null)
         {
             return;
@@ -102,6 +244,7 @@ public sealed class ZoomableImage : Border
     {
         _transform.Matrix = new Matrix(_zoom.Scale, 0, 0, _zoom.Scale, _zoom.OffsetX, _zoom.OffsetY);
         _canvas.Cursor = _zoom.IsFit ? Cursors.Arrow : Cursors.SizeAll;
+        PlaceBoxes();
 
         var shown = _zoom.ImageWidth * _zoom.Scale * _zoom.PixelsPerUnit;
         if (_fullRequested || _zoom.IsFit || Photo is not { } photo
@@ -133,6 +276,11 @@ public sealed class ZoomableImage : Border
     private void OnDown(object sender, MouseButtonEventArgs e)
     {
         var at = e.GetPosition(_canvas);
+        if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0)
+        {
+            StartBox(at);
+            return;
+        }
         if (e.ClickCount == 2)
         {
             _zoom.Toggle(at.X, at.Y);
@@ -143,8 +291,33 @@ public sealed class ZoomableImage : Border
         _canvas.CaptureMouse();
     }
 
+    private void OnRightDown(object sender, MouseButtonEventArgs e)
+    {
+        StartBox(e.GetPosition(_canvas));
+        e.Handled = true;
+    }
+
+    private void StartBox(Point at)
+    {
+        if (_drag is null && BeginBox(at, (Keyboard.Modifiers & ModifierKeys.Control) != 0))
+        {
+            _canvas.CaptureMouse();
+        }
+    }
+
+    private void OnUp(object sender, MouseButtonEventArgs e)
+    {
+        EndBox(); // before the capture is let go, which would drop the box
+        _canvas.ReleaseMouseCapture();
+    }
+
     private void OnMove(object sender, MouseEventArgs e)
     {
+        if (_boxStart is not null)
+        {
+            DragBox(e.GetPosition(_canvas));
+            return;
+        }
         if (_drag is not { } last)
         {
             return;

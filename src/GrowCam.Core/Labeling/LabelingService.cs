@@ -25,7 +25,8 @@ public sealed record PhotoView(
     string? Health,
     string? StressType,
     bool OldDamage,
-    string? Note)
+    string? Note,
+    IReadOnlyList<PhotoBox> Boxes)
 {
     public bool IsBad => Usable == LabelText.Bad;
     public bool IsDark => LightSeen == 0;
@@ -57,7 +58,11 @@ public sealed class LabelingService
         IReadOnlyList<long> Added,
         IReadOnlyList<LabelRow> Removed,
         IReadOnlyList<(string PhotoId, string? Previous)> Usable,
-        IReadOnlyList<string> PhotoIds);
+        IReadOnlyList<string> PhotoIds)
+    {
+        public IReadOnlyList<long> AddedBoxes { get; init; } = [];
+        public IReadOnlyList<PhotoBox> RemovedBoxes { get; init; } = [];
+    }
 
     public bool CanUndo => _undo.Count > 0;
 
@@ -128,8 +133,9 @@ public sealed class LabelingService
 
     /// <summary>
     /// Gives photos the same label, or with a null value takes that kind of label off. A photo
-    /// that is no longer stressed also loses its stress type. Photos already as asked are left
-    /// alone, and one undo takes back the whole change.
+    /// that is no longer stressed also loses its stress type and stress boxes, and one that loses
+    /// its old damage mark loses the old damage boxes. Photos already as asked are left alone,
+    /// and one undo takes back the whole change.
     /// </summary>
     /// <returns>The photos that changed.</returns>
     public IReadOnlyList<string> Apply(IReadOnlyList<string> photoIds, LabelKind kind, string? value)
@@ -142,6 +148,7 @@ public sealed class LabelingService
         var added = new List<long>();
         var removed = new List<LabelRow>();
         var changed = new List<string>();
+        var boxes = new List<PhotoBox>();
 
         using var dataset = Dataset.Open(_folder);
         dataset.Labels.InTransaction(() =>
@@ -166,15 +173,71 @@ public sealed class LabelingService
                 if (kind == LabelKind.Health && value != LabelText.Stressed)
                 {
                     removed.AddRange(dataset.Labels.Remove(id, LabelKind.StressType));
+                    boxes.AddRange(RemoveBoxes(dataset, id, BoxKind.Stressed));
+                }
+                if (kind == LabelKind.OldDamage && value != LabelText.Yes)
+                {
+                    boxes.AddRange(RemoveBoxes(dataset, id, BoxKind.OldDamage));
                 }
                 changed.Add(id);
             }
         });
         if (changed.Count > 0)
         {
-            _undo.Push(new UndoStep(added, removed, [], changed));
+            _undo.Push(new UndoStep(added, removed, [], changed) { RemovedBoxes = boxes });
         }
         return changed;
+    }
+
+    /// <summary>
+    /// Draws a box, and gives the photo the label that goes with it: stressed, or old damage.
+    /// One undo takes back both.
+    /// </summary>
+    public PhotoView AddBox(string photoId, BoxKind kind, BoxArea area)
+    {
+        var (label, value) = kind == BoxKind.Stressed
+            ? (LabelKind.Health, LabelText.Stressed)
+            : (LabelKind.OldDamage, LabelText.Yes);
+        var added = new List<long>();
+        var boxes = new List<long>();
+
+        using (var dataset = Dataset.Open(_folder))
+        {
+            dataset.Labels.InTransaction(() =>
+            {
+                Row(dataset, photoId);
+                if (dataset.Labels.Current(photoId).GetValueOrDefault(label) != value)
+                {
+                    added.Add(dataset.Labels.Add(photoId, label, value));
+                }
+                boxes.Add(dataset.Boxes.Add(photoId, kind, area).Id);
+            });
+        }
+        _undo.Push(new UndoStep(added, [], [], [photoId]) { AddedBoxes = boxes });
+        return Photo(photoId);
+    }
+
+    /// <summary>Takes one box off a photo. The photo's labels stay as they are.</summary>
+    public PhotoView RemoveBox(string photoId, long boxId)
+    {
+        using (var dataset = Dataset.Open(_folder))
+        {
+            var box = dataset.Boxes.Of(photoId).FirstOrDefault(b => b.Id == boxId)
+                      ?? throw new GrowCamException("no such box");
+            dataset.Boxes.Delete(box.Id);
+            _undo.Push(new UndoStep([], [], [], [photoId]) { RemovedBoxes = [box] });
+        }
+        return Photo(photoId);
+    }
+
+    private static IReadOnlyList<PhotoBox> RemoveBoxes(Dataset dataset, string photoId, BoxKind kind)
+    {
+        var found = dataset.Boxes.Of(photoId).Where(box => box.Kind == kind).ToList();
+        foreach (var box in found)
+        {
+            dataset.Boxes.Delete(box.Id);
+        }
+        return found;
     }
 
     /// <summary>Marks photos as bad or usable, as one step.</summary>
@@ -265,6 +328,14 @@ public sealed class LabelingService
                 {
                     dataset.Photos.SetUsable(photoId, usable);
                 }
+                foreach (var id in step.AddedBoxes)
+                {
+                    dataset.Boxes.Delete(id);
+                }
+                foreach (var box in step.RemovedBoxes)
+                {
+                    dataset.Boxes.Restore(box);
+                }
             });
         }
         _undo.Pop(); // only now, so a busy database does not lose the step
@@ -297,6 +368,7 @@ public sealed class LabelingService
             labels.GetValueOrDefault(LabelKind.Health),
             labels.GetValueOrDefault(LabelKind.StressType),
             labels.GetValueOrDefault(LabelKind.OldDamage) == LabelText.Yes,
-            labels.GetValueOrDefault(LabelKind.Note));
+            labels.GetValueOrDefault(LabelKind.Note),
+            dataset.Boxes.Of(photo.PhotoId));
     }
 }

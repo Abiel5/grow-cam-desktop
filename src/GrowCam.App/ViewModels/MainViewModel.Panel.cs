@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrowCam.Core.Data;
+using GrowCam.Core.Labeling;
 
 namespace GrowCam.App.ViewModels;
 
@@ -107,7 +108,8 @@ public sealed partial class MainViewModel
             ? waiting ? "Tick a cause, or press Done to move these on."
                 : "Click to select, shift-click for a range, double-click to open."
             : waiting ? "Tick a cause, or press Next to move on."
-            : Current?.View.IsDark == true ? "This photo looks dark: the lights may have been off." : "";
+            : Current?.View.IsDark == true ? "This photo looks dark: the lights may have been off."
+            : Filter == PhotoFilter.Labeled ? "Esc goes back to the grid." : "";
 
         foreach (var option in HealthOptions)
         {

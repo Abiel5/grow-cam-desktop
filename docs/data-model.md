@@ -29,7 +29,9 @@ Ingest requires `photo_id`, `tent_id`, `ts`, `light_day` and `status` (`ok` or `
 
 ## dataset.db
 
-`PRAGMA user_version = 1`, foreign keys on. A program that finds another version changes nothing.
+`PRAGMA user_version = 2`, foreign keys on. Opening the app, `growcam init` and a sync upgrade an
+older database, after copying it to `backups\before-upgrade-from-v1.db`. Other commands refuse an
+older database, and everything refuses a newer one. Version 2 added `boxes`.
 The definition is `src/GrowCam.Core/Data/Schema.cs`.
 
 ```sql
@@ -63,6 +65,17 @@ CREATE TABLE IF NOT EXISTS labels (
     source     TEXT NOT NULL            -- 'single', 'bulk_day' or 'selected'
 );
 
+CREATE TABLE IF NOT EXISTS boxes (
+    box_id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    photo_id   TEXT NOT NULL REFERENCES photos(photo_id),
+    kind       TEXT NOT NULL,           -- 'stressed' or 'old_damage'
+    x          INTEGER NOT NULL,        -- left edge, in pixels of the full photo
+    y          INTEGER NOT NULL,        -- top edge
+    width      INTEGER NOT NULL,
+    height     INTEGER NOT NULL,
+    created_ts REAL NOT NULL
+);
+
 CREATE VIEW IF NOT EXISTS current_labels AS
     SELECT l.* FROM labels l
     WHERE l.label_id = (SELECT MAX(label_id) FROM labels
@@ -81,6 +94,11 @@ off (unticking it, or undo) deletes its rows. A photo that stops being `stressed
 | `old_damage` | `yes`, `no` |
 | `note` | free text |
 
+A box marks where on a photo something is. Removing one deletes its row. A stress box goes with a
+`stressed` health label and an old damage box with `old_damage = yes`; taking that label away
+removes the boxes of that kind. The reverse does not hold: a photo can have the label and no box,
+and the parts of a photo outside its boxes are not thereby known to be healthy.
+
 A photo **needs a label** when `status = 'ok'`, `usable` is not `bad` and it has no current
 `health` label.
 
@@ -88,4 +106,4 @@ A photo **needs a label** when `status = 'ok'`, `usable` is not `bad` and it has
 
 `growcam export` writes UTF-8 CSV with `\n` line endings: `path,label,light_day`, one row for each
 `ok`, not-bad photo currently labeled `healthy` or `stressed`, oldest first, with the absolute
-path of the photo. Training code reads this.
+path of the photo. Training code reads this. Boxes are not in the export; read them from `boxes`.

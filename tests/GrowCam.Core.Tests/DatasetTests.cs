@@ -85,11 +85,11 @@ public sealed class InitTests : DataTestBase
     [Fact]
     public void ADatabaseWithAnotherVersionIsRefusedAndLeftAlone()
     {
-        Run("PRAGMA user_version = 2");
+        Run("PRAGMA user_version = 99");
         var opened = Assert.Throws<GrowCamException>(() => Dataset.Open(Folder));
-        Assert.Contains("schema version 2", opened.Message);
+        Assert.Contains("schema version 99", opened.Message);
         Assert.Throws<GrowCamException>(() => Dataset.Initialize(Folder));
-        Assert.Equal(2, Scalar("PRAGMA user_version"));
+        Assert.Equal(99, Scalar("PRAGMA user_version"));
     }
 
     [Theory]

@@ -81,7 +81,7 @@ public sealed partial class MainViewModel : ObservableObject
     private int _done;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EmptyText))]
+    [NotifyPropertyChangedFor(nameof(EmptyText), nameof(HeaderTitle))]
     private PhotoFilter _filter = PhotoFilter.NeedsLabel;
 
     [ObservableProperty]
@@ -136,7 +136,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public PhotoItem? Current => Index >= 0 && Index < Photos.Count ? Photos[Index] : null;
     public bool HasPhoto => Current is not null;
-    public string HeaderTitle => IsGrid ? $"Day grid, {Photos.Count} photo{(Photos.Count == 1 ? "" : "s")}" : Current?.When ?? "";
+    public string HeaderTitle => !IsGrid ? Current?.When ?? ""
+        : $"{(Filter == PhotoFilter.Labeled ? "Labeled, newest first:" : "Day grid,")} {Photos.Count} photo{(Photos.Count == 1 ? "" : "s")}";
     public string PositionText => Current is null ? "" : $"{Index + 1} of {Photos.Count}";
     public string EmptyText => Photos.Count > 0 ? ""
         : Filter == PhotoFilter.NeedsLabel && Done > 0 ? "All caught up. Press Labeled on the left to look back."
@@ -209,13 +210,18 @@ public sealed partial class MainViewModel : ObservableObject
         LoadDays();
         var list = _labeling.Photos(Filter, Day);
         (Left, Done) = (list.Left, list.Done);
-        Photos = [.. list.Photos.Select(view => new PhotoItem(view, _files)
-            { IsSelected = selected.Contains(view.PhotoId) })];
+        Photos = InOrder(list.Photos.Select(view => new PhotoItem(view, _files)
+            { IsSelected = selected.Contains(view.PhotoId) }));
         _anchor = null;
         var found = keep is null ? -1 : Photos.ToList().FindIndex(p => p.PhotoId == keep);
         Index = Math.Max(0, found);
         Show(Current);
     }
+
+    // Finished photos are looked back through from the newest; the rest are worked through from the oldest.
+    private IReadOnlyList<PhotoItem> InOrder(IEnumerable<PhotoItem> photos) => Filter == PhotoFilter.Labeled
+        ? [.. photos.OrderByDescending(p => p.View.Ts)]
+        : [.. photos.OrderBy(p => p.View.Ts)];
 
     private void LoadDays()
     {
@@ -313,6 +319,10 @@ public sealed partial class MainViewModel : ObservableObject
         {
             ClearSelection();
         }
+        else if (Filter == PhotoFilter.Labeled)
+        {
+            Attempt(ToggleGrid); // a photo opened from the grid goes back to it
+        }
     }
 
     private void ToggleGrid()
@@ -327,8 +337,27 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void Compare(CompareItem item) => Comparing = item;
 
+    /// <summary>The two bucket buttons. The finished photos come up as a grid.</summary>
     [RelayCommand]
-    private void Show(PhotoFilter filter) => Filter = filter;
+    private void Show(PhotoFilter filter) => Attempt(() =>
+    {
+        CommitNote();
+        var from = Filter;
+        if (from != filter)
+        {
+            foreach (var photo in Photos)
+            {
+                photo.IsSelected = false; // a selection does not carry over to the other bucket
+            }
+            _anchor = null;
+            Filter = filter;
+        }
+        var grid = filter == PhotoFilter.Labeled || (from != PhotoFilter.Labeled && IsGrid);
+        if (IsGrid != grid)
+        {
+            ToggleGrid();
+        }
+    });
 
     [RelayCommand]
     private void Next() => Attempt(() =>
@@ -441,7 +470,7 @@ public sealed partial class MainViewModel : ObservableObject
             .ToList();
         if (back.Count > 0)
         {
-            Photos = [.. Photos.Concat(back).OrderBy(p => p.View.Ts)];
+            Photos = InOrder(Photos.Concat(back));
         }
         Refresh(touched);
         if (IsGrid)
@@ -456,6 +485,44 @@ public sealed partial class MainViewModel : ObservableObject
             Index = found;
         }
         Show(Current);
+    });
+
+    /// <summary>A box was drawn on the photo on screen.</summary>
+    public void DrawBox(BoxArea area, bool oldDamage) => Attempt(() =>
+    {
+        if (IsGrid || Current is not { } photo || _labeling is null)
+        {
+            return;
+        }
+        CommitNote();
+        var newlyStressed = !oldDamage && photo.View.Health != LabelText.Stressed;
+        _labeling.AddBox(photo.PhotoId, oldDamage ? BoxKind.OldDamage : BoxKind.Stressed, area);
+        Refresh([photo.PhotoId]);
+        RefreshPanel();
+        if (oldDamage)
+        {
+            Say("boxed as old damage");
+            return;
+        }
+        _lastHealth = LabelText.Stressed;
+        _pendingStress = true; // a cause can follow, as after the S key
+        Say(newlyStressed
+            ? "boxed, photo marked stressed. Box more, 1-5 for a cause, or → to move on"
+            : "boxed", 4);
+    });
+
+    /// <summary>Takes a box off the photo on screen.</summary>
+    public void RemoveBox(PhotoBox box) => Attempt(() =>
+    {
+        if (IsGrid || Current is not { } photo || _labeling is null || box.PhotoId != photo.PhotoId)
+        {
+            return;
+        }
+        CommitNote();
+        _labeling.RemoveBox(photo.PhotoId, box.Id);
+        Refresh([photo.PhotoId]);
+        RefreshPanel();
+        Say("box removed; Undo brings it back");
     });
 
     [RelayCommand]

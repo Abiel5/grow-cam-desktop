@@ -362,6 +362,7 @@ public sealed class CheckBoxTests : ViewModelTestBase
         Tick(Health(model, "healthy"));
         model.ShowCommand.Execute(PhotoFilter.Labeled);
         Assert.Equal("a", Assert.Single(model.Photos).PhotoId);
+        model.OpenPhoto(model.Photos[0]);
         Assert.True(Health(model, "healthy").State);
 
         Tick(Health(model, "unsure")); // changing the label keeps it here
@@ -372,6 +373,47 @@ public sealed class CheckBoxTests : ViewModelTestBase
         Assert.Equal(3, model.Left);
         model.ShowCommand.Execute(PhotoFilter.NeedsLabel);
         Assert.Equal(["a", "b", "c"], model.Photos.Select(p => p.PhotoId));
+    }
+
+    [Fact]
+    public void TheLabeledButtonOpensAGridNewestFirst()
+    {
+        var model = Open();
+        Press(model, AppKey.Healthy, AppKey.Healthy, AppKey.Healthy);
+        model.ShowCommand.Execute(PhotoFilter.Labeled);
+        Assert.True(model.IsGrid);
+        Assert.Equal(["c", "b", "a"], model.Photos.Select(p => p.PhotoId));
+        Assert.StartsWith("Labeled, newest first", model.HeaderTitle);
+
+        // Open one, change it, and go back.
+        model.OpenPhoto(model.Photos[1]);
+        Assert.Equal(("b", false), (model.Current!.PhotoId, model.IsGrid));
+        Tick(Health(model, "unsure"));
+        Press(model, AppKey.Escape);
+        Assert.True(model.IsGrid);
+        Assert.Equal("unsure", Stored("b").Health);
+
+        // Pressing the button again from an opened photo also returns to the grid.
+        model.OpenPhoto(model.Photos[0]);
+        model.ShowCommand.Execute(PhotoFilter.Labeled);
+        Assert.True(model.IsGrid);
+
+        model.ShowCommand.Execute(PhotoFilter.NeedsLabel);
+        Assert.False(model.IsGrid);
+    }
+
+    [Fact]
+    public void UndoKeepsTheLabeledListNewestFirst()
+    {
+        var model = Open();
+        Press(model, AppKey.Healthy, AppKey.Healthy, AppKey.Healthy);
+        model.ShowCommand.Execute(PhotoFilter.Labeled);
+        model.ToggleSelect(model.Photos[1]);
+        Tick(Health(model, "healthy")); // takes the label off
+        Press(model, AppKey.Escape);    // and it leaves the list
+        Assert.Equal(["c", "a"], model.Photos.Select(p => p.PhotoId));
+        Press(model, AppKey.Undo);
+        Assert.Equal(["c", "b", "a"], model.Photos.Select(p => p.PhotoId));
     }
 
     [Fact]

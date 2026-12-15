@@ -38,6 +38,9 @@ public partial class MainWindow : Window
         model.Sync.Lines.CollectionChanged += (_, _) => SyncScroll.ScrollToEnd();
         GridList.SizeChanged += (_, e) => model.GridColumns = Math.Max(1, (int)(e.NewSize.Width / GridCellWidth));
 
+        MainPhoto.BoxDrawn += model.DrawBox;
+        MainPhoto.BoxClicked += model.RemoveBox;
+
         // In the side-by-side view both photos are zoomed and panned together.
         Earlier.ViewChanged += (_, _) => Latest.Follow(Earlier.Framing!.Value);
         Latest.ViewChanged += (_, _) => Earlier.Follow(Latest.Framing!.Value);
@@ -53,6 +56,16 @@ public partial class MainWindow : Window
                 _toastTimer.Interval = TimeSpan.FromSeconds(toast.Seconds);
                 _toastTimer.Stop();
                 _toastTimer.Start();
+                break;
+            case nameof(MainViewModel.Filter):
+                // Another list starts at its top. Waits until the grid has been laid out.
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+                {
+                    if (GridList.Items.Count > 0)
+                    {
+                        GridList.ScrollIntoView(GridList.Items[0]);
+                    }
+                });
                 break;
             case nameof(MainViewModel.IsEditingNote):
                 FollowNoteEditing();

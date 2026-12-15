@@ -10,7 +10,7 @@ namespace GrowCam.App;
 
 /// <summary>
 /// Renders the main window to a PNG with nobody present:
-/// <c>GrowCam.exe --screenshot out.png [--view main|grid|guide|context|sync|compare]
+/// <c>GrowCam.exe --screenshot out.png [--view main|grid|labeled|guide|context|sync|compare]
 /// [--index N] [--select N]</c>.
 /// </summary>
 internal static class Screenshot
@@ -31,6 +31,7 @@ internal static class Screenshot
         switch (view)
         {
             case "grid": model.HandleKey(AppKey.Grid); break;
+            case "labeled": model.ShowCommand.Execute(Core.Labeling.PhotoFilter.Labeled); break;
             case "guide": model.HandleKey(AppKey.Guide); break;
             case "context": model.HandleKey(AppKey.Context); break;
             case "sync": model.HandleKey(AppKey.Sync); break;

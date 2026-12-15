@@ -128,6 +128,34 @@ public sealed class WindowTests : IDisposable
         Assert.Equal(model.Photos.Count, model.SelectedCount);
         Key_(Key.G);
 
+        // Drawing a box on the photo, seeing its outline, and removing it with a click.
+        model.Filter = Core.Labeling.PhotoFilter.Everything;
+        var main = (ZoomableImage)window.FindName("MainPhoto");
+        await Until(() => main.Bitmap is not null);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        var middle = new Point(main.ActualWidth / 2, main.ActualHeight / 2);
+        Assert.True(main.BeginBox(middle, oldDamage: false));
+        main.DragBox(new Point(middle.X + 40, middle.Y + 30));
+        main.EndBox();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        var drawn = Assert.Single(model.Current!.View.Boxes);
+        Assert.InRange(drawn.Area.X + drawn.Area.Width, 1, 3200); // photo pixels, inside the photo
+        var outline = Assert.Single(main.Outlines);
+        // A box is stored in whole photo pixels, so the outline can differ by part of one.
+        Assert.Equal(40, outline.Width, 1.0);
+        Assert.Equal(30, outline.Height, 1.0);
+
+        // Zooming keeps the outline on the same part of the photo.
+        main.ZoomBy(2, middle);
+        Assert.InRange(Assert.Single(main.Outlines).Width, 79, 82);
+
+        var inside = new Point(middle.X + 10, middle.Y + 10);
+        Assert.True(main.BeginBox(inside, oldDamage: false));
+        main.EndBox();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Empty(model.Current.View.Boxes);
+        Assert.Empty(main.Outlines);
+
         var settings = new SettingsWindow(new SettingsViewModel(model.Settings, null))
         {
             Left = -20000,
