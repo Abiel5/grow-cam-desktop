@@ -156,6 +156,28 @@ public sealed class WindowTests : IDisposable
         Assert.Empty(model.Current.View.Boxes);
         Assert.Empty(main.Outlines);
 
+        // In area mode the same drag draws a plant area, shown with its name, and the trends panel opens.
+        Key_(Key.P);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.True(main.BeginBox(middle, oldDamage: false));
+        main.DragBox(new Point(middle.X + 60, middle.Y + 40));
+        main.EndBox();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Equal("Plant 1", Assert.Single(model.Areas).Name);
+        Assert.Equal(3, Assert.Single(main.Outlines).StrokeThickness);
+        Assert.Empty(model.Current.View.Boxes);
+        await Until(() => !model.Trends.IsMeasuring);
+        Key_(Key.T);
+        await Until(() => !model.Trends.IsLoading && model.Trends.Plants.Count == 1);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        var chart = Find<TrendChart>(window).First(c => c.IsVisible);
+        Assert.Equal(model.Trends.Plants[0].Days.Count, chart.Points.Count);
+        Assert.NotEmpty(chart.Points);
+        Key_(Key.Escape); // leaves area mode
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.False(model.IsEditingAreas);
+        Assert.Empty(main.Outlines); // the boxes are shown again, and there are none
+
         var settings = new SettingsWindow(new SettingsViewModel(model.Settings, null))
         {
             Left = -20000,

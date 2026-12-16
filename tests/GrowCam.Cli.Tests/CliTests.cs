@@ -299,3 +299,29 @@ public sealed class ImageCommandTests : CliTestBase
         Assert.Equal(Golden.Text(golden).ReplaceLineEndings("\n"), output.ReplaceLineEndings("\n"));
     }
 }
+
+public sealed class PlantCommandTests : CliTestBase
+{
+    [Fact]
+    public void MeasureAndTrends()
+    {
+        var image = Pictures.Flat(640, 480, 120, 125, 130);
+        Pictures.Paint(image, 0, 0, 160, 480, 60, 120, 40);
+        var photo = Pictures.Encode(image, SkiaSharp.SKEncodedImageFormat.Jpeg, 95);
+        Data.Add("big_a", photo: photo);
+        Assert.Equal(0, OnData("init").Code);
+        OnData("ingest");
+
+        Assert.Equal("nothing new to measure\n", OnData("measure").Output);
+        Assert.StartsWith("no plant areas yet", OnData("trends").Output);
+
+        GrowCam.Core.Measuring.PlantAreas.Add(Data.Folder, "big_a", new GrowCam.Core.Data.BoxArea(0, 0, 640, 480));
+        Assert.Equal("measured 1 photo\n", OnData("measure").Output);
+        Assert.Equal("nothing new to measure\n", OnData("measure").Output);
+        Assert.Equal("measured 1 photo\n", OnData("measure", "--again").Output);
+
+        var trends = OnData("trends").Output;
+        Assert.Contains("big Plant 1, areas from", trends);
+        Assert.Contains($"  {TempData.Day1}     25.0%", trends);
+    }
+}

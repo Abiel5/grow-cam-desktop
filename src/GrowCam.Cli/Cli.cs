@@ -9,6 +9,7 @@ using GrowCam.Core.Export;
 using GrowCam.Core.Gaps;
 using GrowCam.Core.Imaging;
 using GrowCam.Core.Ingest;
+using GrowCam.Core.Measuring;
 using GrowCam.Core.Settings;
 using GrowCam.Core.Stats;
 using GrowCam.Core.Sync;
@@ -35,6 +36,8 @@ public static class Cli
           export                                         [--root DIR] [--out FILE]
           sync           [--root DIR] [--dry-run] [--json] [--host NAME] [--expected N] [--no-ingest]
           context        --day YYYY-MM-DD                [--root DIR]
+          measure        [--again]                       [--root DIR]
+          trends                                         [--root DIR]
           sharpness      [--crop x0,y0,x1,y1] [--best]   photos...
           color-stats    [--crop x0,y0,x1,y1]            photos...
 
@@ -119,6 +122,17 @@ public static class Cli
             case "export":
                 Export(folder, line.Value("--out"), output, error);
                 break;
+            case "measure":
+                var measured = Measurer.Run(folder, line.Has("--again"));
+                output.WriteLine(measured.Summary);
+                foreach (var problem in measured.Problems)
+                {
+                    output.WriteLine($"  problem: {problem}");
+                }
+                break;
+            case "trends":
+                PrintTrends(Trends.Series(folder), output);
+                break;
             case "context":
                 var data = new ContextService(folder, world.RemoteQuery()).Get(day);
                 output.WriteLine(JsonSerializer.Serialize(data,
@@ -127,6 +141,39 @@ public static class Cli
         }
         return 0;
     }
+
+    private static void PrintTrends(IReadOnlyList<PlantSeries> series, TextWriter output)
+    {
+        if (series.Count == 0)
+        {
+            output.WriteLine("no plant areas yet: draw them in the app (P)");
+            return;
+        }
+        foreach (var plant in series)
+        {
+            var from = PhotoTime(plant.Area.FromTs);
+            output.WriteLine($"\n{plant.Area.TentId} {plant.Area.Name}, areas from {from}"
+                             + (plant.Until is { } until ? $" to {PhotoTime(until)}" : ""));
+            if (plant.Points.Count == 0)
+            {
+                output.WriteLine("  not measured yet");
+                continue;
+            }
+            output.WriteLine($"  {"light day",-12}{"canopy",8}{"yellow",8}");
+            foreach (var day in Trends.Daily(plant.Points))
+            {
+                output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"  {day.LightDay,-12}{day.Canopy * 100,7:0.0}%{day.Yellow * 100,7:0.0}%{(day.Flagged ? "  flagged" : "")}"));
+            }
+            foreach (var point in plant.Points.Where(p => p.IsFlagged))
+            {
+                output.WriteLine($"  {PhotoTime(point.Ts)}  {point.PhotoId}: {string.Join("; ", point.Flags)}");
+            }
+        }
+    }
+
+    private static string PhotoTime(double ts) => DateTimeOffset.FromUnixTimeMilliseconds((long)(ts * 1000))
+        .ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 
     private static void Report(IngestResult result, TextWriter output)
     {
@@ -199,6 +246,7 @@ public static class Cli
                 summary.Errors,
                 report.Ingest,
                 report.Backup,
+                Measured = report.Measure?.Photos,
                 Gaps = report.Gaps.Select(gap => gap.ToString()),
             });
         }
@@ -234,6 +282,10 @@ public static class Cli
         if (report.Backup is { } backup)
         {
             output.WriteLine($"backup: {backup}");
+        }
+        if (report.Measure is { } measure)
+        {
+            output.WriteLine($"plants: {measure.Summary}");
         }
         output.WriteLine(report.Gaps.Count > 0 ? "\nGap report:" : "\nGap report: no gaps");
         foreach (var gap in report.Gaps)

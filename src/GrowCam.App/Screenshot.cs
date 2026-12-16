@@ -10,7 +10,7 @@ namespace GrowCam.App;
 
 /// <summary>
 /// Renders the main window to a PNG with nobody present:
-/// <c>GrowCam.exe --screenshot out.png [--view main|grid|labeled|guide|context|sync|compare]
+/// <c>GrowCam.exe --screenshot out.png [--view main|grid|labeled|guide|context|sync|compare|areas|trends]
 /// [--index N] [--select N]</c>.
 /// </summary>
 internal static class Screenshot
@@ -36,6 +36,8 @@ internal static class Screenshot
             case "context": model.HandleKey(AppKey.Context); break;
             case "sync": model.HandleKey(AppKey.Sync); break;
             case "compare" when model.Comparisons.Count > 0: model.CompareCommand.Execute(model.Comparisons[0]); break;
+            case "areas": model.HandleKey(AppKey.Areas); break;
+            case "trends": model.HandleKey(AppKey.Trends); break;
             case "main": break;
             default: throw new ArgumentException($"there is nothing to show for --view {view}");
         }
@@ -66,7 +68,8 @@ internal static class Screenshot
         {
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             await Task.Delay(150);
-            var busy = PhotoImages.Pending > 0 || model.Sync.IsBusy || model.Context.IsLoading;
+            var busy = PhotoImages.Pending > 0 || model.Sync.IsBusy || model.Context.IsLoading
+                       || model.Trends.IsLoading || model.Trends.IsMeasuring;
             quiet = busy ? 0 : quiet + 1;
         }
     }

@@ -2,14 +2,18 @@ using GrowCam.Core.Backup;
 using GrowCam.Core.Data;
 using GrowCam.Core.Gaps;
 using GrowCam.Core.Ingest;
+using GrowCam.Core.Measuring;
 using GrowCam.Core.Settings;
 
 namespace GrowCam.Core.Sync;
 
 public sealed record SyncOptions(bool DryRun = false, bool Ingest = true, int ExpectedPerDay = GapReport.ExpectedPerDay);
 
-/// <summary>A sync and what follows it. Ingest and Backup are null when they were not run.</summary>
-public sealed record SyncReport(SyncSummary Summary, IngestResult? Ingest, string? Backup, IReadOnlyList<Gap> Gaps);
+/// <summary>A sync and what follows it. Ingest, Backup and Measure are null when they were not run.</summary>
+public sealed record SyncReport(SyncSummary Summary, IngestResult? Ingest, string? Backup, IReadOnlyList<Gap> Gaps)
+{
+    public MeasureResult? Measure { get; init; }
+}
 
 /// <summary>
 /// The whole "get the new photos" step: the verified sync, then the dataset is updated and backed
@@ -34,13 +38,18 @@ public static class SyncSession
         var summary = engine.Run(dryRun: false, log);
         IngestResult? ingest = null;
         string? backup = null;
+        MeasureResult? measure = null;
         if (options.Ingest)
         {
             Dataset.Initialize(folder);
             ingest = Ingester.Ingest(folder);
             backup = DatasetBackup.Create(folder);
+            measure = Measurer.Run(folder); // the new photos' plant areas
         }
-        return new SyncReport(summary, ingest, backup, GapReport.Build(folder, options.ExpectedPerDay));
+        return new SyncReport(summary, ingest, backup, GapReport.Build(folder, options.ExpectedPerDay))
+        {
+            Measure = measure,
+        };
     }
 
     private static FileStream Acquire(DataFolder folder)

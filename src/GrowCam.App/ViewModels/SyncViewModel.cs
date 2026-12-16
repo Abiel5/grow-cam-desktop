@@ -132,6 +132,14 @@ public sealed partial class SyncViewModel : ObservableObject
         {
             Lines.Add(new SyncLine($"Backup: {backup}"));
         }
+        if (report.Measure is { } measure)
+        {
+            Lines.Add(new SyncLine($"Plants: {measure.Summary}."));
+            foreach (var problem in measure.Problems)
+            {
+                Lines.Add(new SyncLine(problem, true));
+            }
+        }
         foreach (var problem in summary.Errors)
         {
             Lines.Add(new SyncLine($"Left on the Pi: {problem}", true));

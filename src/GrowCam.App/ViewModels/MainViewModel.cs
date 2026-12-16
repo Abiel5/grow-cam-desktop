@@ -34,6 +34,8 @@ public enum AppKey
     Type4,
     Type5,
     Escape,
+    Areas,
+    Trends,
 }
 
 public enum SidePanel
@@ -42,6 +44,7 @@ public enum SidePanel
     Guide,
     Context,
     Sync,
+    Trends,
 }
 
 /// <summary>A short message; a new instance each time, so the same words show again.</summary>
@@ -103,7 +106,7 @@ public sealed partial class MainViewModel : ObservableObject
     private int _gridColumns = 5;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsPanelOpen), nameof(IsGuideOpen), nameof(IsContextOpen), nameof(IsSyncOpen))]
+    [NotifyPropertyChangedFor(nameof(IsPanelOpen), nameof(IsGuideOpen), nameof(IsContextOpen), nameof(IsSyncOpen), nameof(IsTrendsOpen))]
     private SidePanel _panel;
 
     [ObservableProperty]
@@ -124,6 +127,8 @@ public sealed partial class MainViewModel : ObservableObject
         Settings = settings;
         Sync = new SyncViewModel(services, () => _folder);
         Context = new ContextViewModel(services, () => _folder);
+        Trends = new TrendsViewModel(() => _folder);
+        Trends.Measured += OnMeasured;
         Sync.Synced += () => Attempt(() => Reload(Current?.PhotoId));
         CreateOptions();
     }
@@ -157,6 +162,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Settings = settings ?? Settings;
         _folder = null;
+        IsEditingAreas = false;
         ForgetNote();
         Photos = [];
         Problem = null;
@@ -246,9 +252,11 @@ public sealed partial class MainViewModel : ObservableObject
     private void Show(PhotoItem? photo)
     {
         _pendingStress = false;
+        _newAreaSet = false;
         IsEditingNote = false;
         Comparing = null;
         RefreshPanel();
+        RefreshPlants();
         Comparisons = photo is null || _labeling is null || _files is null
             ? []
             : [.. _labeling.Compare(photo.PhotoId).Select(c => new CompareItem(
@@ -292,6 +300,8 @@ public sealed partial class MainViewModel : ObservableObject
                 case AppKey.Grid: ToggleGrid(); break;
                 case AppKey.Guide: ToggleGuide(); break;
                 case AppKey.Sync: OpenSync(); break;
+                case AppKey.Areas: ToggleAreas(); break;
+                case AppKey.Trends: ToggleTrends(); break;
             }
         });
     }
@@ -307,6 +317,10 @@ public sealed partial class MainViewModel : ObservableObject
         else if (Comparing is not null)
         {
             Comparing = null;
+        }
+        else if (IsEditingAreas)
+        {
+            IsEditingAreas = false;
         }
         else if (IsPanelOpen)
         {
@@ -330,6 +344,7 @@ public sealed partial class MainViewModel : ObservableObject
         CommitNote();
         Sweep();
         Comparing = null;
+        IsEditingAreas = false;
         IsGrid = !IsGrid;
         Show(Current);
     }

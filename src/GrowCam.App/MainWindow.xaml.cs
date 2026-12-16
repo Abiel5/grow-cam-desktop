@@ -40,6 +40,8 @@ public partial class MainWindow : Window
 
         MainPhoto.BoxDrawn += model.DrawBox;
         MainPhoto.BoxClicked += model.RemoveBox;
+        MainPhoto.AreaDrawn += model.DrawArea;
+        MainPhoto.AreaClicked += model.RemoveArea;
 
         // In the side-by-side view both photos are zoomed and panned together.
         Earlier.ViewChanged += (_, _) => Latest.Follow(Earlier.Framing!.Value);

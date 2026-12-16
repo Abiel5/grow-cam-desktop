@@ -9,4 +9,5 @@
     <SolidColorBrush x:Key="Healthy" Color="#5FBF72" />
     <SolidColorBrush x:Key="Stressed" Color="#E5645A" />
     <SolidColorBrush x:Key="Unsure" Color="#E3B341" />
+    <SolidColorBrush x:Key="Area" Color="#4FB3D9" />
 </ResourceDictionary>

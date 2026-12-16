@@ -45,6 +45,19 @@ public readonly record struct BoxArea(int X, int Y, int Width, int Height);
 /// <summary>A box as stored.</summary>
 public sealed record PhotoBox(long Id, string PhotoId, BoxKind Kind, BoxArea Area, double CreatedTs);
 
+/// <summary>
+/// The part of the frame one plant fills, in pixels of the full photo. The areas of a tent that share
+/// a start time form one set, which applies to the photos taken from then until the next set starts:
+/// a new set is drawn after the camera moves.
+/// </summary>
+public sealed record PlantArea(long Id, string TentId, string Name, BoxArea Area, double FromTs, double CreatedTs);
+
+/// <summary>
+/// What was measured in one plant area of one photo. Canopy is the share of the area's pixels that
+/// are leaf green; yellow is the share of the leaf pixels (green or yellow) that are yellow.
+/// </summary>
+public sealed record Measurement(string PhotoId, long AreaId, double Canopy, double Yellow, int Method, double MeasuredTs);
+
 /// <summary>The words stored in the labels, boxes and photos tables.</summary>
 public static class LabelText
 {

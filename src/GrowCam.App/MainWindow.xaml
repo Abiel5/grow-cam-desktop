@@ -120,6 +120,12 @@
                             CommandParameter="{x:Static vm:AppKey.Guide}" />
                     <Button Content="Context (I)" Command="{Binding PressCommand}"
                             CommandParameter="{x:Static vm:AppKey.Context}" />
+                    <Button Content="Plants (P)" Command="{Binding PressCommand}"
+                            CommandParameter="{x:Static vm:AppKey.Areas}"
+                            ToolTip="Mark where each plant is, so that it can be measured" />
+                    <Button Content="Trends (T)" Command="{Binding PressCommand}"
+                            CommandParameter="{x:Static vm:AppKey.Trends}"
+                            ToolTip="Each plant's canopy and yellowing over time" />
                     <Button Content="Settings" Click="OpenSettings" />
                 </StackPanel>
                 <StackPanel VerticalAlignment="Center">
@@ -251,12 +257,49 @@
                             <TextBox x:Name="NoteBox" Height="74" TextWrapping="Wrap" VerticalContentAlignment="Top"
                                      IsEnabled="{Binding HasTargets}" ToolTip="Enter saves, Esc cancels"
                                      Text="{Binding NoteText, UpdateSourceTrigger=PropertyChanged}" />
+
+                            <StackPanel>
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsGrid}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Text="Plants" Style="{StaticResource Section}" />
+                                <TextBlock Text="Press P to mark where each plant is." FontSize="12" TextWrapping="Wrap">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource DimText}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding PlantLines.Count}" Value="0">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <ItemsControl ItemsSource="{Binding PlantLines}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="0,0,0,4">
+                                                <TextBlock Text="{Binding Text}" FontSize="12" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding Flags}" FontSize="12" TextWrapping="Wrap"
+                                                           Foreground="{StaticResource Stressed}"
+                                                           Visibility="{Binding IsFlagged, Converter={StaticResource Shown}}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
             </Border>
 
-            <!-- Side panel: guide, context or sync -->
+            <!-- Side panel: guide, context, sync or trends -->
             <Border DockPanel.Dock="Right" Width="440" Background="{StaticResource Panel}"
                     BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0" Padding="14,10"
                     Visibility="{Binding IsPanelOpen, Converter={StaticResource Shown}}">
@@ -341,6 +384,48 @@
                             </ItemsControl>
                         </ScrollViewer>
                     </DockPanel>
+
+                    <DockPanel Visibility="{Binding IsTrendsOpen, Converter={StaticResource Shown}}">
+                        <TextBlock DockPanel.Dock="Top" Text="Plant trends" Style="{StaticResource DimText}"
+                                   FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding Trends.Message}" TextWrapping="Wrap" FontSize="12"
+                                   Margin="0,0,0,6" />
+                        <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Margin="0,0,0,8"
+                                     Visibility="{Binding Trends.IsMeasuring, Converter={StaticResource Shown}}" />
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <ItemsControl ItemsSource="{Binding Trends.Plants}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,8,16">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Latest}" Style="{StaticResource DimText}" FontSize="12" />
+                                            <TextBlock Text="Canopy: share of the area that is leaf" FontSize="12"
+                                                       Margin="0,6,0,0" Style="{StaticResource DimText}" />
+                                            <views:TrendChart Height="96" Values="{Binding Days}" />
+                                            <TextBlock Text="Yellow: share of the leaf that is yellow" FontSize="12"
+                                                       Margin="0,6,0,0" Style="{StaticResource DimText}" />
+                                            <views:TrendChart Height="72" Values="{Binding Days}" ShowYellow="True" />
+                                            <ItemsControl ItemsSource="{Binding Flags}" Focusable="False" Margin="0,6,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Button Style="{StaticResource PictureButton}" Margin="0,2"
+                                                                ToolTip="Open this photo"
+                                                                Command="{Binding DataContext.OpenFlagCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}">
+                                                            <TextBlock TextWrapping="Wrap" FontSize="12">
+                                                                <Run Text="{Binding When, Mode=OneWay}" Foreground="{StaticResource Dim}" />
+                                                                <Run Text="{Binding Text, Mode=OneWay}" Foreground="{StaticResource Stressed}" />
+                                                            </TextBlock>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
                 </Grid>
             </Border>
 
@@ -364,12 +449,19 @@
 
                     <Border DataContext="{Binding Current}" Style="{StaticResource HealthBorder}">
                         <views:ZoomableImage x:Name="MainPhoto" Photo="{Binding}" Boxes="{Binding View.Boxes}"
-                                             CanEdit="True" Style="{StaticResource Dimmed}" />
+                                             CanEdit="True" Style="{StaticResource Dimmed}"
+                                             Areas="{Binding DataContext.Areas, RelativeSource={RelativeSource AncestorType=Window}}"
+                                             AreaMode="{Binding DataContext.IsEditingAreas, RelativeSource={RelativeSource AncestorType=Window}}" />
                     </Border>
 
-                    <TextBlock Grid.Row="1" Style="{StaticResource DimText}" HorizontalAlignment="Center" FontSize="12"
-                               TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"
-                               Text="Scroll to zoom · drag to move · double-click for full size · ← → previous and next&#x0a;Right-drag or Shift-drag to box stress · add Ctrl for old damage · right-click a box to remove it" />
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+                        <TextBlock Style="{StaticResource DimText}" FontSize="12" TextWrapping="Wrap"
+                                   TextAlignment="Center" Text="{Binding PhotoHint}" />
+                        <Button Content="New areas from this photo" Margin="10,0,0,0"
+                                Command="{Binding NewAreaSetCommand}"
+                                ToolTip="After the camera moves: the next area drawn starts a new set here; earlier photos keep theirs"
+                                Visibility="{Binding IsEditingAreas, Converter={StaticResource Shown}}" />
+                    </StackPanel>
 
                     <ItemsControl Grid.Row="2" ItemsSource="{Binding Comparisons}" HorizontalAlignment="Center"
                                   Margin="0,8,0,0" Height="132" Focusable="False">

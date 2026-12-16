@@ -18,8 +18,10 @@ errors to standard error. Exit codes: `0` success, `1` a handled failure, `2` ba
 | `backup` | Dated copy of the database; keeps the newest 30 |
 | `stats` | Per light day: photos, failed, bad, labeled, to label |
 | `export [--out FILE]` | The training CSV |
-| `sync` | Verified copy from the camera, then ingest, backup and gap report |
+| `sync` | Verified copy from the camera, then ingest, backup, measuring and gap report |
 | `context --day YYYY-MM-DD` | Sensors, doses and events for a light day, as JSON |
+| `measure [--again]` | Measures the plant areas of photos not yet measured; `--again` measures all of them |
+| `trends` | Each plant's daily canopy and yellow share, and its flagged photos |
 | `sharpness [--crop x0,y0,x1,y1] [--best] photos...` | Focus score; higher is sharper |
 | `color-stats [--crop x0,y0,x1,y1] photos...` | Luminance and red and blue share, with their spread |
 

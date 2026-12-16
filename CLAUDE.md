@@ -24,7 +24,7 @@ dotnet test  GrowCam.sln -c Release
 Visual check without a person:
 
 ```powershell
-GrowCam.exe --root <folder> --screenshot out.png --view main|grid|labeled|guide|context|sync|compare
+GrowCam.exe --root <folder> --screenshot out.png --view main|grid|labeled|guide|context|sync|compare|areas|trends
 ```
 
 Use synthetic data for it, in a folder off the Windows drive. The `sync` and `context` views

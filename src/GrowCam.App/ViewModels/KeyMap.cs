@@ -28,6 +28,8 @@ public static class KeyMap
             Key.G => AppKey.Grid,
             Key.OemQuestion => AppKey.Guide,
             Key.Y => AppKey.Sync,
+            Key.P => AppKey.Areas,
+            Key.T => AppKey.Trends,
             Key.D1 or Key.NumPad1 => AppKey.Type1,
             Key.D2 or Key.NumPad2 => AppKey.Type2,
             Key.D3 or Key.NumPad3 => AppKey.Type3,

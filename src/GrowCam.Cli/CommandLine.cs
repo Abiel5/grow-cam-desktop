@@ -6,7 +6,7 @@ public sealed class UsageException(string message) : Exception(message);
 /// <summary>A command, its options and the file arguments after it.</summary>
 public sealed class CommandLine
 {
-    private static readonly string[] Flags = ["--dry-run", "--json", "--no-ingest", "--best"];
+    private static readonly string[] Flags = ["--dry-run", "--json", "--no-ingest", "--best", "--again"];
     private static readonly string[] Valued = ["--root", "--out", "--host", "--expected", "--day", "--crop"];
 
     // The options each command takes, and whether it takes file arguments.
@@ -20,6 +20,8 @@ public sealed class CommandLine
         ["export"] = (["--root", "--out"], false),
         ["sync"] = (["--root", "--host", "--dry-run", "--no-ingest", "--expected", "--json"], false),
         ["context"] = (["--root", "--day"], false),
+        ["measure"] = (["--root", "--again"], false),
+        ["trends"] = (["--root"], false),
         ["sharpness"] = (["--crop", "--best"], true),
         ["color-stats"] = (["--crop"], true),
     };

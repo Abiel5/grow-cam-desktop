@@ -18,6 +18,10 @@ C# on .NET 10: a class library, a command-line tool and a WPF app.
   SHA-256. An interrupted run can simply be run again. A file that differs from one already
   archived stops the run before anything is copied or deleted.
 - **Boxes.** Drag on a photo to mark where the stress or old damage is.
+- **Measures each plant.** Mark where each plant is once; every photo then gets a canopy share
+  (how much of its area is leaf) and a yellow share (how much of the leaf is yellow). A chart per
+  plant shows them by day, and a photo is flagged when a plant shrinks, stops growing or yellows
+  compared with its own last few days at the same time of day.
 - **Labels with checkboxes.** Health, cause, marks and a note beside the photo. Select several in
   the day grid and label them together, or label a whole uniform day. Finished photos move to
   a separate **Labeled** view, every change can be undone, and there are keyboard shortcuts.
@@ -82,6 +86,8 @@ tools this project replaces.
 - The desktop app runs on Windows only.
 - Image scores of JPEG files can differ very slightly between decoders.
 - No model yet: this collects and labels the data one will be trained on.
+- The measurements are a flat view from above: once leaves overlap heavily, the canopy share levels
+  off while the plant keeps growing. Pruning, training or moving a plant changes them too.
 
 ## License
 

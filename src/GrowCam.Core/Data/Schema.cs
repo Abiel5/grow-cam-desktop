@@ -3,8 +3,11 @@ namespace GrowCam.Core.Data;
 /// <summary>The definition of dataset.db. Anything else that reads the file follows this.</summary>
 public static class Schema
 {
-    /// <summary>2 added the boxes table. A version 1 database only lacks it, so creating it upgrades.</summary>
-    public const int Version = 2;
+    /// <summary>
+    /// 2 added the boxes table, 3 the plant_areas and measurements tables. An older database only
+    /// lacks tables, so creating them upgrades it.
+    /// </summary>
+    public const int Version = 3;
 
     public const string Ddl = """
         CREATE TABLE IF NOT EXISTS photos (
@@ -48,6 +51,28 @@ public static class Schema
             created_ts REAL NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS plant_areas (
+            area_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+            tent_id    TEXT NOT NULL,
+            name       TEXT NOT NULL,
+            x          INTEGER NOT NULL,
+            y          INTEGER NOT NULL,
+            width      INTEGER NOT NULL,
+            height     INTEGER NOT NULL,
+            from_ts    REAL NOT NULL,
+            created_ts REAL NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS measurements (
+            photo_id    TEXT NOT NULL REFERENCES photos(photo_id),
+            area_id     INTEGER NOT NULL REFERENCES plant_areas(area_id),
+            canopy      REAL NOT NULL,
+            yellow      REAL NOT NULL,
+            method      INTEGER NOT NULL,
+            measured_ts REAL NOT NULL,
+            PRIMARY KEY (photo_id, area_id)
+        );
+
         CREATE VIEW IF NOT EXISTS current_labels AS
             SELECT l.* FROM labels l
             WHERE l.label_id = (SELECT MAX(label_id) FROM labels
@@ -56,5 +81,7 @@ public static class Schema
         CREATE INDEX IF NOT EXISTS idx_photos_day ON photos (light_day, ts);
         CREATE INDEX IF NOT EXISTS idx_labels_photo ON labels (photo_id, kind);
         CREATE INDEX IF NOT EXISTS idx_boxes_photo ON boxes (photo_id);
+        CREATE INDEX IF NOT EXISTS idx_areas_tent ON plant_areas (tent_id, from_ts);
+        CREATE INDEX IF NOT EXISTS idx_measurements_area ON measurements (area_id);
         """;
 }

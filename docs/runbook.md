@@ -24,7 +24,7 @@ The exe uses the .NET installed on the computer. The `growcam` command line is
 
 Press **Y** (or **Sync**). The panel first shows how many records are waiting on the camera and
 changes nothing. **Sync now** copies, verifies and deletes from the Pi, ingests, backs up the
-database and lists the gaps. From the command line: `growcam sync --dry-run`, then `growcam sync`.
+database, measures the new photos' plants and lists the gaps. From the command line: `growcam sync --dry-run`, then `growcam sync`.
 
 ## Label
 
@@ -85,18 +85,37 @@ photo in the strip under it to compare side by side.
 | `←` `→`, space | move |
 | `Z`, `D` | undo, apply to the rest of the day |
 | `G`, `?`, `I`, `Y` | day grid, labeling guide, context, sync |
+| `P`, `T` | plant areas, trends |
 
 In the grid the label keys act on the selected photos.
+
+## Plants and trends
+
+Press **P** (or **Plants**) on a photo and right-drag (or Shift-drag) a box around each plant. The
+boxes are named Plant 1, Plant 2 and so on, and apply to this photo and every later one. The photos
+they apply to are measured at once, and each sync measures the new ones. Right-click an area to
+remove it. Press **P** or Esc when done.
+
+When the camera moves or the plants change, open the first photo of the new view, press **P**, then
+**New areas from this photo**, and draw the areas again. Earlier photos keep their old areas, and
+each set is charted separately, because numbers from two views cannot be compared.
+
+The left panel shows each plant's numbers for the photo on screen, with any flag in red. Press **T**
+(or **Trends**) for a chart of each plant by day: canopy (the share of its area that is leaf) and
+yellow (the share of the leaf that is yellow). Red dots mark days with a flagged photo; the flags are
+listed under the charts, and clicking one opens its photo. A flag is a reason to look, not a label:
+logging pruning or moves in the Grow tab explains most of them. From the command line:
+`growcam trends`.
 
 ## The earlier Python tools
 
 They are retired and kept in `grow-cam\pc\` for reference. They only know version 1 of `dataset.db`,
-which has no boxes, so do not run them on an upgraded dataset.
+which has no boxes or plant measurements, so do not run them on an upgraded dataset.
 
 ## Upgrading the dataset
 
 A newer version of the app upgrades `dataset.db` the first time it opens it. The database as it was
-is saved first as `backups\before-upgrade-from-v1.db`, which is never pruned.
+is saved first as `backups\before-upgrade-from-vN.db` (N is the old version), which is never pruned.
 
 ## Focus and color
 

@@ -14,12 +14,16 @@ public sealed class Dataset : IDisposable
         Photos = new PhotoRepository(connection);
         Labels = new LabelRepository(connection);
         Boxes = new BoxRepository(connection);
+        Areas = new PlantAreaRepository(connection);
+        Measurements = new MeasurementRepository(connection);
     }
 
     internal SqliteConnection Connection { get; }
     public PhotoRepository Photos { get; }
     public LabelRepository Labels { get; }
     public BoxRepository Boxes { get; }
+    public PlantAreaRepository Areas { get; }
+    public MeasurementRepository Measurements { get; }
 
     /// <summary>Opens an existing database and refuses one with a different schema version.</summary>
     public static Dataset Open(DataFolder folder)

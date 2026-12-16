@@ -13,7 +13,8 @@ namespace GrowCam.App.Views;
 /// "fit" and 100 % on a double click. It shows the reduced copy and loads the full photo only
 /// when zoomed past what the copy can show. It also shows the photo's boxes. When
 /// <see cref="CanEdit"/> is set, a right-drag or Shift-drag draws one and a right-click on a box
-/// asks for it to be removed; with Ctrl held the drawn box is for old damage.
+/// asks for it to be removed; with Ctrl held the drawn box is for old damage. In area mode the
+/// plant areas are shown, and the same gestures draw and remove those instead.
 /// </summary>
 public sealed class ZoomableImage : Border
 {
@@ -24,6 +25,14 @@ public sealed class ZoomableImage : Border
     public static readonly DependencyProperty BoxesProperty = DependencyProperty.Register(
         nameof(Boxes), typeof(IReadOnlyList<PhotoBox>), typeof(ZoomableImage),
         new PropertyMetadata(null, (target, _) => ((ZoomableImage)target).PlaceBoxes()));
+
+    public static readonly DependencyProperty AreasProperty = DependencyProperty.Register(
+        nameof(Areas), typeof(IReadOnlyList<PlantArea>), typeof(ZoomableImage),
+        new PropertyMetadata(null, (target, _) => ((ZoomableImage)target).PlaceBoxes()));
+
+    public static readonly DependencyProperty AreaModeProperty = DependencyProperty.Register(
+        nameof(AreaMode), typeof(bool), typeof(ZoomableImage),
+        new PropertyMetadata(false, (target, _) => ((ZoomableImage)target).PlaceBoxes()));
 
     private const double SmallestDrag = 6; // view units; anything shorter is a click
 
@@ -75,6 +84,25 @@ public sealed class ZoomableImage : Border
         set => SetValue(BoxesProperty, value);
     }
 
+    public IReadOnlyList<PlantArea>? Areas
+    {
+        get => (IReadOnlyList<PlantArea>?)GetValue(AreasProperty);
+        set => SetValue(AreasProperty, value);
+    }
+
+    /// <summary>Whether the plant areas are shown and edited instead of the boxes.</summary>
+    public bool AreaMode
+    {
+        get => (bool)GetValue(AreaModeProperty);
+        set => SetValue(AreaModeProperty, value);
+    }
+
+    /// <summary>A plant area was drawn, in pixels of the full photo.</summary>
+    public event Action<BoxArea>? AreaDrawn;
+
+    /// <summary>A plant area was right-clicked.</summary>
+    public event Action<PlantArea>? AreaClicked;
+
     /// <summary>Whether boxes can be drawn and removed here.</summary>
     public bool CanEdit { get; set; }
 
@@ -120,6 +148,18 @@ public sealed class ZoomableImage : Border
         {
             PlaceBoxes();
             var (x, y) = ToPhoto(start);
+            if (AreaMode)
+            {
+                var area = Areas?
+                    .Where(a => x >= a.Area.X && x <= a.Area.X + a.Area.Width
+                                && y >= a.Area.Y && y <= a.Area.Y + a.Area.Height)
+                    .MinBy(a => (long)a.Area.Width * a.Area.Height);
+                if (area is not null)
+                {
+                    AreaClicked?.Invoke(area);
+                }
+                return;
+            }
             // The smallest one, so that a box inside another can still be reached.
             var hit = Boxes?
                 .Where(b => x >= b.Area.X && x <= b.Area.X + b.Area.Width
@@ -138,7 +178,11 @@ public sealed class ZoomableImage : Border
         var right = (int)Math.Ceiling(Math.Clamp(Math.Max(x1, x2), 0, _zoom.ImageWidth));
         var bottom = (int)Math.Ceiling(Math.Clamp(Math.Max(y1, y2), 0, _zoom.ImageHeight));
         PlaceBoxes();
-        if (right > left && bottom > top)
+        if (right > left && bottom > top && AreaMode)
+        {
+            AreaDrawn?.Invoke(new BoxArea(left, top, right - left, bottom - top));
+        }
+        else if (right > left && bottom > top)
         {
             BoxDrawn?.Invoke(new BoxArea(left, top, right - left, bottom - top), _boxForOldDamage);
         }
@@ -155,28 +199,65 @@ public sealed class ZoomableImage : Border
         {
             return;
         }
-        foreach (var box in Boxes ?? [])
+        if (AreaMode)
         {
-            AddOutline(_zoom.OffsetX + box.Area.X * _zoom.Scale, _zoom.OffsetY + box.Area.Y * _zoom.Scale,
-                box.Area.Width * _zoom.Scale, box.Area.Height * _zoom.Scale, box.Kind == BoxKind.OldDamage);
+            foreach (var area in Areas ?? [])
+            {
+                var (x, y) = (_zoom.OffsetX + area.Area.X * _zoom.Scale, _zoom.OffsetY + area.Area.Y * _zoom.Scale);
+                AddOutline(x, y, area.Area.Width * _zoom.Scale, area.Area.Height * _zoom.Scale, AreaBrush, null, 3);
+                var name = new TextBlock
+                {
+                    Text = area.Name,
+                    Foreground = Brushes.Black,
+                    Background = AreaBrush,
+                    Padding = new Thickness(4, 1, 4, 1),
+                    FontWeight = FontWeights.SemiBold,
+                };
+                Canvas.SetLeft(name, x);
+                Canvas.SetTop(name, y);
+                _overlay.Children.Add(name);
+            }
+        }
+        else
+        {
+            foreach (var box in Boxes ?? [])
+            {
+                AddOutline(_zoom.OffsetX + box.Area.X * _zoom.Scale, _zoom.OffsetY + box.Area.Y * _zoom.Scale,
+                    box.Area.Width * _zoom.Scale, box.Area.Height * _zoom.Scale, box.Kind == BoxKind.OldDamage);
+            }
         }
         if (_boxStart is { } start)
         {
-            AddOutline(Math.Min(start.X, _boxEnd.X), Math.Min(start.Y, _boxEnd.Y),
-                Math.Abs(_boxEnd.X - start.X), Math.Abs(_boxEnd.Y - start.Y), _boxForOldDamage);
+            var (x, y, width, height) = (Math.Min(start.X, _boxEnd.X), Math.Min(start.Y, _boxEnd.Y),
+                Math.Abs(_boxEnd.X - start.X), Math.Abs(_boxEnd.Y - start.Y));
+            if (AreaMode)
+            {
+                AddOutline(x, y, width, height, AreaBrush, null, 3);
+            }
+            else
+            {
+                AddOutline(x, y, width, height, _boxForOldDamage);
+            }
         }
     }
 
-    private void AddOutline(double x, double y, double width, double height, bool oldDamage)
+    private Brush AreaBrush => TryFindResource("Area") as Brush ?? Brushes.DeepSkyBlue;
+
+    private void AddOutline(double x, double y, double width, double height, bool oldDamage) =>
+        AddOutline(x, y, width, height,
+            TryFindResource(oldDamage ? "Unsure" : "Stressed") as Brush ?? (oldDamage ? Brushes.Gold : Brushes.Red),
+            oldDamage ? [4, 2] : null, 2);
+
+    private void AddOutline(double x, double y, double width, double height, Brush stroke, DoubleCollection? dashes,
+        double thickness)
     {
         var outline = new Rectangle
         {
             Width = width,
             Height = height,
-            StrokeThickness = 2,
-            Stroke = TryFindResource(oldDamage ? "Unsure" : "Stressed") as Brush
-                     ?? (oldDamage ? Brushes.Gold : Brushes.Red),
-            StrokeDashArray = oldDamage ? [4, 2] : null,
+            StrokeThickness = thickness,
+            Stroke = stroke,
+            StrokeDashArray = dashes,
         };
         Canvas.SetLeft(outline, x);
         Canvas.SetTop(outline, y);

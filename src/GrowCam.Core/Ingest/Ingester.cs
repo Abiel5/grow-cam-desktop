@@ -50,6 +50,7 @@ public static class Ingester
             "SELECT photo_id FROM (SELECT photo_id FROM labels UNION SELECT photo_id FROM boxes) "
             + "WHERE photo_id NOT IN (SELECT photo_id FROM photos)",
             reader => reader.Text("photo_id"));
+        dataset.Measurements.DeleteOrphans(); // measurements can be made again; labels cannot
         transaction.Commit();
 
         if (orphans.Count == 0)

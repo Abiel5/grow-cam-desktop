@@ -29,9 +29,10 @@ Ingest requires `photo_id`, `tent_id`, `ts`, `light_day` and `status` (`ok` or `
 
 ## dataset.db
 
-`PRAGMA user_version = 2`, foreign keys on. Opening the app, `growcam init` and a sync upgrade an
-older database, after copying it to `backups\before-upgrade-from-v1.db`. Other commands refuse an
-older database, and everything refuses a newer one. Version 2 added `boxes`.
+`PRAGMA user_version = 3`, foreign keys on. Opening the app, `growcam init` and a sync upgrade an
+older database, after copying it to `backups\before-upgrade-from-vN.db` (N is the old version).
+Other commands refuse an older database, and everything refuses a newer one. Version 2 added
+`boxes`, version 3 `plant_areas` and `measurements`.
 The definition is `src/GrowCam.Core/Data/Schema.cs`.
 
 ```sql
@@ -76,6 +77,28 @@ CREATE TABLE IF NOT EXISTS boxes (
     created_ts REAL NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS plant_areas (
+    area_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    tent_id    TEXT NOT NULL,
+    name       TEXT NOT NULL,           -- 'Plant 1', 'Plant 2', ...
+    x          INTEGER NOT NULL,        -- left edge, in pixels of the full photo
+    y          INTEGER NOT NULL,        -- top edge
+    width      INTEGER NOT NULL,
+    height     INTEGER NOT NULL,
+    from_ts    REAL NOT NULL,           -- the set applies to photos taken from this time on
+    created_ts REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS measurements (
+    photo_id    TEXT NOT NULL REFERENCES photos(photo_id),
+    area_id     INTEGER NOT NULL REFERENCES plant_areas(area_id),
+    canopy      REAL NOT NULL,          -- share of the area's pixels that are leaf, 0 to 1
+    yellow      REAL NOT NULL,          -- share of the leaf pixels that are yellow, 0 to 1
+    method      INTEGER NOT NULL,       -- version of the color rules
+    measured_ts REAL NOT NULL,
+    PRIMARY KEY (photo_id, area_id)
+);
+
 CREATE VIEW IF NOT EXISTS current_labels AS
     SELECT l.* FROM labels l
     WHERE l.label_id = (SELECT MAX(label_id) FROM labels
@@ -98,6 +121,30 @@ A box marks where on a photo something is. Removing one deletes its row. A stres
 `stressed` health label and an old damage box with `old_damage = yes`; taking that label away
 removes the boxes of that kind. The reverse does not hold: a photo can have the label and no box,
 and the parts of a photo outside its boxes are not thereby known to be healthy.
+
+A **plant area** is the part of the frame one plant fills. The areas of a tent with the same
+`from_ts` form a set, which applies to the photos taken from `from_ts` until the next set of that
+tent starts: a new set is drawn when the camera moves or the plants change. Removing an area
+deletes its measurements.
+
+**Measurements** are made from the photos, so they can always be made again. Each photo that was
+taken, is not dark and is not marked bad gets one row per area of its set. A pixel is leaf when its
+hue is 65 to 150 degrees with saturation at least 0.20 and value at least 0.12, and yellow when its
+hue is 40 to 65 degrees with saturation at least 0.30 and value at least 0.25; everything else
+(silver walls, black tubs, cardboard, the support stake) is neither. Photos are measured at about
+1200 pixels on the longer side. When these rules change, `method` goes up and older rows are
+measured again. A rebuild drops measurements whose photo is gone.
+
+The trend flags are worked out when they are shown and not stored. A plant is compared with itself
+only, and only with photos taken within an hour of the same time of day on earlier light days:
+
+| Flag | When |
+|---|---|
+| canopy smaller | more than 10 % below the median of the last 3 such photos (at least 2) |
+| no growth | at most 2 % above the photo 3 or more days earlier, while canopy is under 60 % |
+| yellowing up | at least 2 points above, and at least twice, the median of the last 5 (at least 2) |
+
+The numbers are in `src/GrowCam.Core/Measuring/Trends.cs`.
 
 A photo **needs a label** when `status = 'ok'`, `usable` is not `bad` and it has no current
 `health` label.
