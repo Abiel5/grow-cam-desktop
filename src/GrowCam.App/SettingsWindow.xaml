@@ -14,6 +14,21 @@
             <Button DockPanel.Dock="Right" Content="Browse..." Margin="8,0,0,0" Click="BrowseGuide" />
             <TextBox Text="{Binding GuidePath, UpdateSourceTrigger=PropertyChanged}" />
         </DockPanel>
+        <TextBlock Text="Compare each photo with the same time of day" />
+        <ItemsControl ItemsSource="{Binding CompareChoices}" Margin="0,4,0,4" Focusable="False">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <CheckBox Content="{Binding Text}" IsChecked="{Binding IsChecked}" Margin="0,0,16,4" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="They show as small photos under the current one; click one to compare side by side. A day with no photo near that time is skipped."
+                   TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Dim}" Margin="0,0,0,12" />
         <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{StaticResource Stressed}" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
             <Button Content="Save" IsDefault="True" Click="Save" MinWidth="80" />

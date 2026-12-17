@@ -259,8 +259,8 @@ public sealed partial class MainViewModel : ObservableObject
         RefreshPlants();
         Comparisons = photo is null || _labeling is null || _files is null
             ? []
-            : [.. _labeling.Compare(photo.PhotoId).Select(c => new CompareItem(
-                $"{c.DaysBack} day{(c.DaysBack > 1 ? "s" : "")} earlier", new PhotoItem(c.Photo, _files)))];
+            : [.. _labeling.Compare(photo.PhotoId, Settings.Comparisons).Select(c => new CompareItem(
+                $"{AppSettings.Describe(c.DaysBack)} earlier", new PhotoItem(c.Photo, _files)))];
         if (IsContextOpen)
         {
             _ = Context.LoadAsync(photo?.View.LightDay);

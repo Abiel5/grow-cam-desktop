@@ -517,3 +517,28 @@ public sealed class ContextTests : LabelingTestBase
             "sqlite3 -readonly -json /opt/Mycodo/mycodo/databases/grow_history.db \"SELECT 1\""], arguments);
     }
 }
+
+public sealed class CompareChoiceTests : LabelingTestBase
+{
+    [Fact]
+    public void ChosenDaysBackAreUsedInOrderAndMissingDaysSkipped()
+    {
+        Add("today", Day2, 24 * 40);
+        Add("week", Day1, 24 * 33);
+        Add("month", Day1, 24 * 10 + 1);
+        Start();
+        Assert.Equal([(7, "week"), (30, "month")],
+            Service.Compare("today", [30, 1, 7, 30]).Select(c => (c.DaysBack, c.Photo.PhotoId)));
+    }
+
+    [Theory]
+    [InlineData(1, "1 day")]
+    [InlineData(3, "3 days")]
+    [InlineData(7, "1 week")]
+    [InlineData(14, "2 weeks")]
+    [InlineData(30, "1 month")]
+    [InlineData(60, "2 months")]
+    [InlineData(10, "10 days")]
+    public void DaysBackAreNamedInWords(int days, string words) =>
+        Assert.Equal(words, GrowCam.Core.Settings.AppSettings.Describe(days));
+}

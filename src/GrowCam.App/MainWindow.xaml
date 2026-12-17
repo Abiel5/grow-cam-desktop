@@ -463,8 +463,10 @@
                                 Visibility="{Binding IsEditingAreas, Converter={StaticResource Shown}}" />
                     </StackPanel>
 
-                    <ItemsControl Grid.Row="2" ItemsSource="{Binding Comparisons}" HorizontalAlignment="Center"
-                                  Margin="0,8,0,0" Height="132" Focusable="False">
+                    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                                  Focusable="False" Margin="0,8,0,0">
+                    <ItemsControl ItemsSource="{Binding Comparisons}" HorizontalAlignment="Center"
+                                  Height="132" Focusable="False">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <StackPanel Orientation="Horizontal" />
@@ -487,6 +489,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    </ScrollViewer>
                 </Grid>
 
                 <TextBlock Text="{Binding EmptyText}" Style="{StaticResource DimText}" HorizontalAlignment="Center"

@@ -102,13 +102,16 @@ public sealed class LabelingService
         return View(dataset, Row(dataset, photoId));
     }
 
-    /// <summary>The same time of day on earlier days, to judge whether damage is new or spreading.</summary>
-    public IReadOnlyList<Comparison> Compare(string photoId)
+    /// <summary>
+    /// The same time of day on earlier days, to judge whether damage is new or spreading. Days with
+    /// no photo near that time are left out.
+    /// </summary>
+    public IReadOnlyList<Comparison> Compare(string photoId, IReadOnlyList<int>? daysBack = null)
     {
         using var dataset = Dataset.Open(_folder);
         var photo = Row(dataset, photoId);
         var found = new List<Comparison>();
-        foreach (var days in CompareDays)
+        foreach (var days in (daysBack ?? CompareDays).Where(d => d > 0).Distinct().Order())
         {
             var near = dataset.Photos.Nearest(photo.TentId, photo.Ts - days * 86400, CompareToleranceSeconds);
             if (near is not null)

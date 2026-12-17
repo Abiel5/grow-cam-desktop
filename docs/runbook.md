@@ -73,7 +73,9 @@ replaced. Double-click a photo to open it.
 ### Looking closer
 
 Mouse wheel zooms, dragging pans, a double click switches between the whole photo and 100 %. Click a
-photo in the strip under it to compare side by side.
+photo in the strip under it to compare side by side. The strip shows the same time of day 1, 2, 3
+and 7 days earlier; **Settings** chooses others, up to two months back. A day with no photo within
+two hours of that time is left out.
 
 ### Keys, if you prefer
 

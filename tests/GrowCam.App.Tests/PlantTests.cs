@@ -131,3 +131,41 @@ public sealed class PlantScreenTests : ViewModelTestBase
         Assert.Equal(4, Trends.Series(Data.Folder).Single().Points.Count);
     }
 }
+
+public sealed class CompareSettingTests : ViewModelTestBase
+{
+    [Fact]
+    public void TheSettingsWindowOffersDaysBackAndSavesTheChoice()
+    {
+        var model = new SettingsViewModel(new Core.Settings.AppSettings(Data.Root), systemDrive: null);
+        Assert.Equal([1, 2, 3, 7], model.CompareChoices.Where(c => c.IsChecked).Select(c => c.Days));
+        Assert.Contains(model.CompareChoices, c => c.Text == "1 month earlier");
+        Assert.Null(model.Validate()!.CompareDays); // the default is not written out
+
+        foreach (var choice in model.CompareChoices)
+        {
+            choice.IsChecked = choice.Days is 1 or 7 or 30;
+        }
+        var saved = model.Validate()!;
+        Assert.Equal([1, 7, 30], saved.Comparisons);
+
+        var file = Path.Combine(Data.Base, "settings.json");
+        saved.Save(file);
+        Assert.Equal([1, 7, 30], Core.Settings.AppSettings.Load(file).Comparisons);
+    }
+
+    [Fact]
+    public void ThePhotoStripFollowsTheSetting()
+    {
+        Add("old", hours: 0);
+        Add("week", hours: 24 * 6);
+        Add("now", hours: 24 * 13, day: TempData.Day2);
+        Core.Data.Dataset.Initialize(Data.Folder);
+        Core.Ingest.Ingester.Ingest(Data.Folder);
+        var model = new MainViewModel(Services, new Core.Settings.AppSettings(Data.Root, CompareDays: [7, 13]));
+        model.Open();
+        Press(model, AppKey.Next, AppKey.Next);
+        Assert.Equal("now", model.Current!.PhotoId);
+        Assert.Equal(["1 week earlier", "13 days earlier"], model.Comparisons.Select(c => c.Label));
+    }
+}

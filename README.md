@@ -25,8 +25,9 @@ C# on .NET 10: a class library, a command-line tool and a WPF app.
 - **Labels with checkboxes.** Health, cause, marks and a note beside the photo. Select several in
   the day grid and label them together, or label a whole uniform day. Finished photos move to
   a separate **Labeled** view, every change can be undone, and there are keyboard shortcuts.
-- **Compares.** The same time of day one, two, three and seven days earlier, side by side with
-  linked zoom, to tell new damage from old.
+- **Compares.** The same time of day one, two, three and seven days earlier (or whichever of a day
+  to two months back are chosen in Settings), side by side with linked zoom, to tell new damage
+  from old.
 - **Gives context.** Sensor readings, doses and logged events for the day, read only from the
   grow's history database.
 - **Exports** the training list as CSV, and scores focus and color steadiness.
